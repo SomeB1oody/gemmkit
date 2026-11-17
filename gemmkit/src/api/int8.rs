@@ -75,7 +75,8 @@ pub fn gemm_i8_with(
 /// `C(i32) <- alpha*A(i8)*B(i8) + beta*C` over raw pointers and `isize` element strides,
 /// with no bounds, alias, or shape checks. This is the `i8 -> i32` escape hatch for negative
 /// strides or raw-pointer callers. [`gemm_unchecked`] is typed for the homogeneous surface
-/// and cannot express a differing output type. Uses the thread-local workspace pool
+/// and cannot express a differing output type. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 /// `a`/`b` valid for reads and `c` valid for read+write over every `(i,j)` implied by the
@@ -84,56 +85,6 @@ pub fn gemm_i8_with(
 #[cfg(feature = "int8")]
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_i8_unchecked(
-    m: usize,
-    k: usize,
-    n: usize,
-    alpha: i32,
-    a: *const i8,
-    rsa: isize,
-    csa: isize,
-    b: *const i8,
-    rsb: isize,
-    csb: isize,
-    beta: i32,
-    c: *mut i32,
-    rsc: isize,
-    csc: isize,
-    par: Parallelism,
-) {
-    unsafe {
-        workspace::with_thread_pool(|ws| {
-            dispatch::execute_int(
-                dispatch::IntTask {
-                    m,
-                    k,
-                    n,
-                    alpha,
-                    a,
-                    rsa,
-                    csa,
-                    b,
-                    rsb,
-                    csb,
-                    beta,
-                    c,
-                    rsc,
-                    csc,
-                },
-                par,
-                ws,
-            );
-        });
-    }
-}
-
-/// Like [`gemm_i8_unchecked`] but reuses a caller-owned [`Workspace`] instead of the
-/// thread-local pool
-///
-/// # Safety
-/// See [`gemm_i8_unchecked`]
-#[cfg(feature = "int8")]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_i8_unchecked_with(
     ws: &mut Workspace,
     m: usize,
     k: usize,
@@ -332,7 +283,8 @@ pub fn gemm_i8_requant_with(
 /// `isize` element strides, with no bounds, alias, or shape checks. `bias` is a per-row `i32`
 /// pointer, read only when `has_bias`. The scale is the scalar `scale` unless `has_row_scales`
 /// is set, in which case `row_scales` supplies 1 `f32` per output row (length `m`) instead.
-/// Uses the thread-local workspace pool
+/// Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 /// - `a`/`b` are valid for reads and `c` is valid for writes over the shape and strides
@@ -345,63 +297,6 @@ pub fn gemm_i8_requant_with(
 #[cfg(all(feature = "int8", feature = "epilogue"))]
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_i8_requant_unchecked(
-    m: usize,
-    k: usize,
-    n: usize,
-    a: *const i8,
-    rsa: isize,
-    csa: isize,
-    b: *const i8,
-    rsb: isize,
-    csb: isize,
-    scale: f32,
-    row_scales: *const f32,
-    has_row_scales: bool,
-    zero_point: i32,
-    bias: *const i32,
-    has_bias: bool,
-    c: *mut i8,
-    rsc: isize,
-    csc: isize,
-    par: Parallelism,
-) {
-    // SAFETY: preconditions forwarded to the caller (see # Safety)
-    unsafe {
-        workspace::with_thread_pool(|ws| {
-            gemm_i8_requant_unchecked_with(
-                ws,
-                m,
-                k,
-                n,
-                a,
-                rsa,
-                csa,
-                b,
-                rsb,
-                csb,
-                scale,
-                row_scales,
-                has_row_scales,
-                zero_point,
-                bias,
-                has_bias,
-                c,
-                rsc,
-                csc,
-                par,
-            );
-        });
-    }
-}
-
-/// Like [`gemm_i8_requant_unchecked`] but reuses a caller-owned [`Workspace`] instead of
-/// the thread-local pool
-///
-/// # Safety
-/// See [`gemm_i8_requant_unchecked`]
-#[cfg(all(feature = "int8", feature = "epilogue"))]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_i8_requant_unchecked_with(
     ws: &mut Workspace,
     m: usize,
     k: usize,
@@ -547,7 +442,8 @@ pub fn gemm_i8_requant_u8_with(
 /// element strides, with no bounds, alias, or shape checks: the unsigned twin of
 /// [`gemm_i8_requant_unchecked`]. `bias` is a per-row `i32` pointer, read only when `has_bias`.
 /// The scale is the scalar `scale` unless `has_row_scales` is set, in which case `row_scales`
-/// supplies 1 `f32` per output row (length `m`) instead. Uses the thread-local workspace pool
+/// supplies 1 `f32` per output row (length `m`) instead. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 /// - `a`/`b` are valid for reads and `c` is valid for writes over the shape and strides
@@ -560,63 +456,6 @@ pub fn gemm_i8_requant_u8_with(
 #[cfg(all(feature = "int8", feature = "epilogue"))]
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_i8_requant_u8_unchecked(
-    m: usize,
-    k: usize,
-    n: usize,
-    a: *const i8,
-    rsa: isize,
-    csa: isize,
-    b: *const i8,
-    rsb: isize,
-    csb: isize,
-    scale: f32,
-    row_scales: *const f32,
-    has_row_scales: bool,
-    zero_point: i32,
-    bias: *const i32,
-    has_bias: bool,
-    c: *mut u8,
-    rsc: isize,
-    csc: isize,
-    par: Parallelism,
-) {
-    // SAFETY: preconditions forwarded to the caller (see # Safety)
-    unsafe {
-        workspace::with_thread_pool(|ws| {
-            gemm_i8_requant_u8_unchecked_with(
-                ws,
-                m,
-                k,
-                n,
-                a,
-                rsa,
-                csa,
-                b,
-                rsb,
-                csb,
-                scale,
-                row_scales,
-                has_row_scales,
-                zero_point,
-                bias,
-                has_bias,
-                c,
-                rsc,
-                csc,
-                par,
-            );
-        });
-    }
-}
-
-/// Like [`gemm_i8_requant_u8_unchecked`] but reuses a caller-owned [`Workspace`] instead
-/// of the thread-local pool
-///
-/// # Safety
-/// See [`gemm_i8_requant_u8_unchecked`]
-#[cfg(all(feature = "int8", feature = "epilogue"))]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_i8_requant_u8_unchecked_with(
     ws: &mut Workspace,
     m: usize,
     k: usize,

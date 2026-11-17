@@ -234,7 +234,7 @@ pub fn gemm_packed_b_with<T: GemmScalar>(
 
     // SAFETY: A/C strides are in bounds and C does not alias A (checked above)
     unsafe {
-        gemm_packed_b_unchecked_with(
+        gemm_packed_b_unchecked(
             ws,
             alpha,
             a.rows,
@@ -253,7 +253,8 @@ pub fn gemm_packed_b_with<T: GemmScalar>(
 
 /// As [`gemm_packed_b`] but over raw `A`/`C` pointers and strides, with no bounds or alias
 /// checks. The shared `k` and output `n` come from `packed`, and `m` is `A`'s row count,
-/// the same as `C`'s. Uses the thread-local workspace pool
+/// the same as `C`'s. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 ///
@@ -268,37 +269,6 @@ pub fn gemm_packed_b_with<T: GemmScalar>(
 /// cannot serve a row-major `C`. Use plain [`gemm`] for that layout
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_packed_b_unchecked<T: GemmScalar>(
-    alpha: T,
-    m: usize,
-    a: *const T,
-    rsa: isize,
-    csa: isize,
-    packed: &PackedRhs<T>,
-    beta: T,
-    c: *mut T,
-    rsc: isize,
-    csc: isize,
-    par: Parallelism,
-) {
-    // SAFETY: preconditions forwarded to the caller (see # Safety)
-    unsafe {
-        workspace::with_thread_pool(|ws| {
-            gemm_packed_b_unchecked_with(ws, alpha, m, a, rsa, csa, packed, beta, c, rsc, csc, par);
-        });
-    }
-}
-
-/// As [`gemm_packed_b_unchecked`] but with a caller-owned [`Workspace`]
-///
-/// # Safety
-///
-/// See [`gemm_packed_b_unchecked`]
-///
-/// # Panics
-///
-/// See [`gemm_packed_b_unchecked`]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_packed_b_unchecked_with<T: GemmScalar>(
     ws: &mut Workspace,
     alpha: T,
     m: usize,
@@ -538,7 +508,7 @@ pub fn gemm_i8_packed_b_with(
 
     // SAFETY: A/C strides are in bounds and C does not alias A (checked above)
     unsafe {
-        gemm_i8_packed_b_unchecked_with(
+        gemm_i8_packed_b_unchecked(
             ws,
             alpha,
             a.rows,
@@ -558,7 +528,8 @@ pub fn gemm_i8_packed_b_with(
 /// As [`gemm_i8_packed_b`] but over raw `A`/`C` pointers and strides, with no bounds or
 /// alias checks. This is the heterogeneous (`i8 -> i32`) counterpart of
 /// [`gemm_packed_b_unchecked`]. The shared `k` and output `n` come from `packed`, and `m` is
-/// `A`'s row count, the same as `C`'s. Uses the thread-local workspace pool
+/// `A`'s row count, the same as `C`'s. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 ///
@@ -573,40 +544,6 @@ pub fn gemm_i8_packed_b_with(
 #[cfg(feature = "int8")]
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_i8_packed_b_unchecked(
-    alpha: i32,
-    m: usize,
-    a: *const i8,
-    rsa: isize,
-    csa: isize,
-    packed: &PackedRhs<i8>,
-    beta: i32,
-    c: *mut i32,
-    rsc: isize,
-    csc: isize,
-    par: Parallelism,
-) {
-    // SAFETY: preconditions forwarded to the caller (see # Safety)
-    unsafe {
-        workspace::with_thread_pool(|ws| {
-            gemm_i8_packed_b_unchecked_with(
-                ws, alpha, m, a, rsa, csa, packed, beta, c, rsc, csc, par,
-            );
-        });
-    }
-}
-
-/// As [`gemm_i8_packed_b_unchecked`] but with a caller-owned [`Workspace`]
-///
-/// # Safety
-///
-/// See [`gemm_i8_packed_b_unchecked`]
-///
-/// # Panics
-///
-/// See [`gemm_i8_packed_b_unchecked`]
-#[cfg(feature = "int8")]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_i8_packed_b_unchecked_with(
     ws: &mut Workspace,
     alpha: i32,
     m: usize,
@@ -621,7 +558,7 @@ pub unsafe fn gemm_i8_packed_b_unchecked_with(
     par: Parallelism,
 ) {
     // A prepacked B was packed as the genuine RHS, so it only serves the no-swap orientation
-    // (same assert and message as the float `gemm_packed_b_unchecked_with`)
+    // (same assert and message as the float `gemm_packed_b_unchecked`)
     assert!(
         csc.unsigned_abs() >= rsc.unsigned_abs(),
         "gemmkit: gemm_packed_b requires column-major-ish C (|csc| >= |rsc|); a row-major C \
@@ -765,7 +702,7 @@ pub fn gemm_packed_b_fused_with<T: FusedScalar>(
     // valid for the whole `execute_packed_fused` frame
     unsafe {
         packed_b_fused_impl(
-            Some(ws),
+            ws,
             alpha,
             a.rows,
             a.data.as_ptr(),
@@ -785,7 +722,8 @@ pub fn gemm_packed_b_fused_with<T: FusedScalar>(
 /// As [`gemm_packed_b_fused`] but over raw `A`/`C` pointers and strides, with no bounds or
 /// alias checks. `bias` is a `(ptr, dim)` pair, enabled by `has_bias` and ignored when
 /// `has_bias == false`, in the user frame, because this path never swaps orientation. `act`
-/// applies last. Uses the thread-local workspace pool
+/// applies last. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 ///
@@ -799,43 +737,6 @@ pub fn gemm_packed_b_fused_with<T: FusedScalar>(
 #[cfg(feature = "epilogue")]
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_packed_b_fused_unchecked<T: FusedScalar>(
-    alpha: T,
-    m: usize,
-    a: *const T,
-    rsa: isize,
-    csa: isize,
-    packed: &PackedRhs<T>,
-    beta: T,
-    c: *mut T,
-    rsc: isize,
-    csc: isize,
-    bias: *const T,
-    bias_dim: BiasDim,
-    has_bias: bool,
-    act: Option<Activation<T>>,
-    par: Parallelism,
-) {
-    let epi = to_fused_epi_raw(bias, bias_dim, has_bias, act);
-    // SAFETY: preconditions forwarded to the caller (see # Safety)
-    unsafe {
-        packed_b_fused_impl(
-            None, alpha, m, a, rsa, csa, packed, beta, c, rsc, csc, epi, par,
-        );
-    }
-}
-
-/// As [`gemm_packed_b_fused_unchecked`] but with a caller-owned [`Workspace`]
-///
-/// # Safety
-///
-/// See [`gemm_packed_b_fused_unchecked`]
-///
-/// # Panics
-///
-/// See [`gemm_packed_b_fused_unchecked`]
-#[cfg(feature = "epilogue")]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_packed_b_fused_unchecked_with<T: FusedScalar>(
     ws: &mut Workspace,
     alpha: T,
     m: usize,
@@ -857,27 +758,14 @@ pub unsafe fn gemm_packed_b_fused_unchecked_with<T: FusedScalar>(
     // SAFETY: preconditions forwarded to the caller (see # Safety)
     unsafe {
         packed_b_fused_impl(
-            Some(ws),
-            alpha,
-            m,
-            a,
-            rsa,
-            csa,
-            packed,
-            beta,
-            c,
-            rsc,
-            csc,
-            epi,
-            par,
+            ws, alpha, m, a, rsa, csa, packed, beta, c, rsc, csc, epi, par,
         );
     }
 }
 
-/// Shared lowering for the 4 fused B-packed entries. It asserts the packed-B orientation,
-/// the same panic `gemm_packed_b_unchecked_with` raises. It builds the [`PackedConsume`]
-/// and dispatches the prepacked-fused engine, either over a caller-owned [`Workspace`]
-/// (`ws = Some`) or the thread-local pool (`ws = None`). `epi` arrives already lowered from
+/// Shared lowering for the fused B-packed entries. It asserts the packed-B orientation,
+/// the same panic `gemm_packed_b_unchecked` raises. It builds the [`PackedConsume`]
+/// and dispatches the prepacked-fused engine over the caller-owned [`Workspace`]. `epi` arrives already lowered from
 /// the bias and activation selectors. The packed-B consume frame is the user frame, with no
 /// orientation swap, so `epi` passes through unflipped
 ///
@@ -889,7 +777,7 @@ pub unsafe fn gemm_packed_b_fused_unchecked_with<T: FusedScalar>(
 #[cfg(feature = "epilogue")]
 #[allow(clippy::too_many_arguments)]
 unsafe fn packed_b_fused_impl<T: FusedScalar>(
-    ws: Option<&mut Workspace>,
+    ws: &mut Workspace,
     alpha: T,
     m: usize,
     a: *const T,
@@ -904,7 +792,7 @@ unsafe fn packed_b_fused_impl<T: FusedScalar>(
     par: Parallelism,
 ) {
     // A prepacked B was packed as the genuine RHS, so it only serves the no-swap orientation
-    // (same assert and message as `gemm_packed_b_unchecked_with`)
+    // (same assert and message as `gemm_packed_b_unchecked`)
     assert!(
         csc.unsigned_abs() >= rsc.unsigned_abs(),
         "gemmkit: gemm_packed_b requires column-major-ish C (|csc| >= |rsc|); a row-major C \
@@ -930,14 +818,7 @@ unsafe fn packed_b_fused_impl<T: FusedScalar>(
     // SAFETY: the caller guarantees A/C validity and that C does not alias A. The packed
     // buffer, owned by `packed` and read-only, outlives the call and matches its recorded
     // geometry. `epi`'s bias is valid and disjoint from C (see # Safety)
-    unsafe {
-        match ws {
-            Some(ws) => dispatch::execute_packed_fused(req, epi, par, ws),
-            None => {
-                workspace::with_thread_pool(|ws| dispatch::execute_packed_fused(req, epi, par, ws))
-            }
-        }
-    }
+    unsafe { dispatch::execute_packed_fused(req, epi, par, ws) }
 }
 
 /// An `A` matrix packed once into gemmkit's internal micropanel-major layout, for reuse
@@ -1108,7 +989,7 @@ pub fn gemm_packed_a_with<T: GemmScalar>(
 
     // SAFETY: B/C strides are in bounds and C does not alias B (checked above)
     unsafe {
-        gemm_packed_a_unchecked_with(
+        gemm_packed_a_unchecked(
             ws,
             alpha,
             packed,
@@ -1127,7 +1008,8 @@ pub fn gemm_packed_a_with<T: GemmScalar>(
 
 /// As [`gemm_packed_a`] but over raw `B`/`C` pointers and strides, with no bounds or alias
 /// checks. The shared `k` and output-row count `m` come from `packed`, and `n` is `B`'s
-/// column count, the same as `C`'s. Uses the thread-local workspace pool
+/// column count, the same as `C`'s. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 ///
@@ -1141,37 +1023,6 @@ pub fn gemm_packed_a_with<T: GemmScalar>(
 /// serve a column-major `C`. Use plain [`gemm`] for that layout
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_packed_a_unchecked<T: GemmScalar>(
-    alpha: T,
-    packed: &PackedLhs<T>,
-    n: usize,
-    b: *const T,
-    rsb: isize,
-    csb: isize,
-    beta: T,
-    c: *mut T,
-    rsc: isize,
-    csc: isize,
-    par: Parallelism,
-) {
-    // SAFETY: preconditions forwarded to the caller (see # Safety)
-    unsafe {
-        workspace::with_thread_pool(|ws| {
-            gemm_packed_a_unchecked_with(ws, alpha, packed, n, b, rsb, csb, beta, c, rsc, csc, par);
-        });
-    }
-}
-
-/// As [`gemm_packed_a_unchecked`] but with a caller-owned [`Workspace`]
-///
-/// # Safety
-///
-/// See [`gemm_packed_a_unchecked`]
-///
-/// # Panics
-///
-/// See [`gemm_packed_a_unchecked`]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_packed_a_unchecked_with<T: GemmScalar>(
     ws: &mut Workspace,
     alpha: T,
     packed: &PackedLhs<T>,
@@ -1332,7 +1183,7 @@ pub fn gemm_packed_a_fused_with<T: FusedScalar>(
     // valid for the whole `execute_packed_fused` frame
     unsafe {
         packed_a_fused_impl(
-            Some(ws),
+            ws,
             alpha,
             packed,
             b.cols,
@@ -1352,7 +1203,8 @@ pub fn gemm_packed_a_fused_with<T: FusedScalar>(
 /// As [`gemm_packed_a_fused`] but over raw `B`/`C` pointers and strides, with no bounds or
 /// alias checks. `bias` is a `(ptr, dim)` pair, enabled by `has_bias` and ignored when
 /// `has_bias == false`, in the user frame, where a `PerRow` bias indexes `A.rows`, the same
-/// as `C.rows`. `act` applies last. Uses the thread-local workspace pool
+/// as `C.rows`. `act` applies last. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 ///
@@ -1367,43 +1219,6 @@ pub fn gemm_packed_a_fused_with<T: FusedScalar>(
 #[cfg(feature = "epilogue")]
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_packed_a_fused_unchecked<T: FusedScalar>(
-    alpha: T,
-    packed: &PackedLhs<T>,
-    n: usize,
-    b: *const T,
-    rsb: isize,
-    csb: isize,
-    beta: T,
-    c: *mut T,
-    rsc: isize,
-    csc: isize,
-    bias: *const T,
-    bias_dim: BiasDim,
-    has_bias: bool,
-    act: Option<Activation<T>>,
-    par: Parallelism,
-) {
-    let epi = to_fused_epi_raw(bias, bias_dim, has_bias, act);
-    // SAFETY: preconditions forwarded to the caller (see # Safety)
-    unsafe {
-        packed_a_fused_impl(
-            None, alpha, packed, n, b, rsb, csb, beta, c, rsc, csc, epi, par,
-        );
-    }
-}
-
-/// As [`gemm_packed_a_fused_unchecked`] but with a caller-owned [`Workspace`]
-///
-/// # Safety
-///
-/// See [`gemm_packed_a_fused_unchecked`]
-///
-/// # Panics
-///
-/// See [`gemm_packed_a_fused_unchecked`]
-#[cfg(feature = "epilogue")]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_packed_a_fused_unchecked_with<T: FusedScalar>(
     ws: &mut Workspace,
     alpha: T,
     packed: &PackedLhs<T>,
@@ -1425,29 +1240,16 @@ pub unsafe fn gemm_packed_a_fused_unchecked_with<T: FusedScalar>(
     // SAFETY: preconditions forwarded to the caller (see # Safety)
     unsafe {
         packed_a_fused_impl(
-            Some(ws),
-            alpha,
-            packed,
-            n,
-            b,
-            rsb,
-            csb,
-            beta,
-            c,
-            rsc,
-            csc,
-            epi,
-            par,
+            ws, alpha, packed, n, b, rsb, csb, beta, c, rsc, csc, epi, par,
         );
     }
 }
 
-/// Shared lowering for the 4 fused A-packed entries. It asserts the packed-A orientation,
-/// the same panic `gemm_packed_a_unchecked_with` raises. It flips the user-frame bias axis
+/// Shared lowering for the fused A-packed entries. It asserts the packed-A orientation,
+/// the same panic `gemm_packed_a_unchecked` raises. It flips the user-frame bias axis
 /// to the transposed consume frame the packed-A path drives. It then builds the transposed
-/// [`PackedConsume`] the same way `gemm_packed_a_unchecked_with` does. It dispatches the
-/// prepacked-fused engine over either a caller-owned [`Workspace`] (`ws = Some`) or the
-/// thread-local pool (`ws = None`)
+/// [`PackedConsume`] the same way `gemm_packed_a_unchecked` does. It dispatches the
+/// prepacked-fused engine over the caller-owned [`Workspace`]
 ///
 /// By the engine's A/B symmetry, the packed-A product is driven as the transposed problem
 /// `C^T = B^T*A^T`, with `m` and `n` swapped in the consume frame. A user per-row bias,
@@ -1464,7 +1266,7 @@ pub unsafe fn gemm_packed_a_fused_unchecked_with<T: FusedScalar>(
 #[cfg(feature = "epilogue")]
 #[allow(clippy::too_many_arguments)]
 unsafe fn packed_a_fused_impl<T: FusedScalar>(
-    ws: Option<&mut Workspace>,
+    ws: &mut Workspace,
     alpha: T,
     packed: &PackedLhs<T>,
     n: usize,
@@ -1479,7 +1281,7 @@ unsafe fn packed_a_fused_impl<T: FusedScalar>(
     par: Parallelism,
 ) {
     // A prepacked A was packed as the transposed problem's RHS, so it only serves the
-    // row-major-ish orientation (same assert and message as `gemm_packed_a_unchecked_with`)
+    // row-major-ish orientation (same assert and message as `gemm_packed_a_unchecked`)
     assert!(
         csc.unsigned_abs() <= rsc.unsigned_abs(),
         "gemmkit: gemm_packed_a requires row-major-ish C (|csc| <= |rsc|); a column-major C \
@@ -1494,7 +1296,7 @@ unsafe fn packed_a_fused_impl<T: FusedScalar>(
         BiasSpec::Row(p) => BiasSpec::Col(p),
         BiasSpec::Col(p) => BiasSpec::Row(p),
     };
-    // The same transposed consume `gemm_packed_a_unchecked_with` builds: m<->n swapped, A
+    // The same transposed consume `gemm_packed_a_unchecked` builds: m<->n swapped, A
     // takes B's role, and the strides swap along with it
     let req = PackedConsume {
         m: n,
@@ -1516,12 +1318,5 @@ unsafe fn packed_a_fused_impl<T: FusedScalar>(
     // SAFETY: the caller guarantees B/C validity and that C does not alias B. The packed
     // buffer, owned by `packed` and read-only, outlives the call and matches its recorded
     // geometry. `epi`'s bias is valid and disjoint from C (see # Safety)
-    unsafe {
-        match ws {
-            Some(ws) => dispatch::execute_packed_fused(req, epi, par, ws),
-            None => {
-                workspace::with_thread_pool(|ws| dispatch::execute_packed_fused(req, epi, par, ws))
-            }
-        }
-    }
+    unsafe { dispatch::execute_packed_fused(req, epi, par, ws) }
 }

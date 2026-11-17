@@ -1,13 +1,16 @@
 //! Public core API (layer L8a)
 //!
-//! 2 tiers of safety sit over the same dispatch engine:
+//! 2 tiers of safety sit over the same dispatch engine. Every entry family follows the same 3
+//! forms: `X` (checked, pooled workspace), `X_with` (checked, caller-owned workspace), and
+//! `X_unchecked` (raw, caller-owned workspace):
 //!
 //! - [`gemm`] / [`gemm_with`] check the [`MatRef`]/[`MatMut`] slice views before
 //!   dispatch runs. A shape mismatch, an out-of-bounds stride, or C aliasing A or
 //!   B panics before any unsafe code runs
-//! - [`gemm_unchecked`] / [`gemm_unchecked_with`] take raw pointers and `isize`
-//!   strides with no checks. Use these only when the caller, such as the ndarray
-//!   adapter, validates its own inputs
+//! - [`gemm_unchecked`] takes raw pointers and `isize` strides with no checks, and
+//!   always takes its [`Workspace`] as an argument. Use it only when the caller, such
+//!   as the ndarray adapter, validates its own inputs. [`Workspace::with_thread_local`]
+//!   supplies the pooled workspace the checked entries use
 //!
 //! The semantics are `C <- alpha*A*B + beta*C`. A transposed view swaps `rs` and
 //! `cs` with no copy. When `beta == 0`, gemm does not read C, so C may be
@@ -44,49 +47,39 @@ mod packed;
 
 pub use batched::{
     BatchProblem, gemm_batched, gemm_batched_ptr_unchecked, gemm_batched_slice,
-    gemm_batched_unchecked, gemm_batched_unchecked_with, gemm_batched_with,
+    gemm_batched_unchecked, gemm_batched_with,
 };
 #[cfg(feature = "epilogue")]
-pub use batched::{
-    gemm_batched_fused, gemm_batched_fused_unchecked, gemm_batched_fused_unchecked_with,
-    gemm_batched_fused_with,
-};
+pub use batched::{gemm_batched_fused, gemm_batched_fused_unchecked, gemm_batched_fused_with};
 #[cfg(feature = "complex")]
-pub use cplx::{gemm_cplx, gemm_cplx_unchecked, gemm_cplx_unchecked_with, gemm_cplx_with};
+pub use cplx::{gemm_cplx, gemm_cplx_unchecked, gemm_cplx_with};
 #[cfg(all(feature = "complex", feature = "epilogue"))]
-pub use cplx::{
-    gemm_cplx_fused, gemm_cplx_fused_unchecked, gemm_cplx_fused_unchecked_with,
-    gemm_cplx_fused_with,
-};
+pub use cplx::{gemm_cplx_fused, gemm_cplx_fused_unchecked, gemm_cplx_fused_with};
 #[cfg(feature = "epilogue")]
-pub use fused::{
-    Activation, Bias, gemm_fused, gemm_fused_unchecked, gemm_fused_unchecked_with, gemm_fused_with,
-};
+pub use fused::{Activation, Bias, gemm_fused, gemm_fused_unchecked, gemm_fused_with};
 #[cfg(all(feature = "int8", feature = "epilogue"))]
 pub use int8::{
     RequantScale, Requantize, gemm_i8_requant, gemm_i8_requant_u8, gemm_i8_requant_u8_unchecked,
-    gemm_i8_requant_u8_unchecked_with, gemm_i8_requant_u8_with, gemm_i8_requant_unchecked,
-    gemm_i8_requant_unchecked_with, gemm_i8_requant_with,
+    gemm_i8_requant_u8_with, gemm_i8_requant_unchecked, gemm_i8_requant_with,
 };
 #[cfg(feature = "int8")]
-pub use int8::{gemm_i8, gemm_i8_unchecked, gemm_i8_unchecked_with, gemm_i8_with};
+pub use int8::{gemm_i8, gemm_i8_unchecked, gemm_i8_with};
 #[cfg(feature = "epilogue")]
-pub use map::{gemm_map, gemm_map_unchecked, gemm_map_unchecked_with, gemm_map_with};
+pub use map::{gemm_map, gemm_map_unchecked, gemm_map_with};
 pub use packed::{
-    PackedLhs, PackedRhs, gemm_packed_a, gemm_packed_a_unchecked, gemm_packed_a_unchecked_with,
-    gemm_packed_a_with, gemm_packed_b, gemm_packed_b_unchecked, gemm_packed_b_unchecked_with,
-    gemm_packed_b_with, prepack_lhs, prepack_lhs_unchecked, prepack_rhs, prepack_rhs_unchecked,
+    PackedLhs, PackedRhs, gemm_packed_a, gemm_packed_a_unchecked, gemm_packed_a_with,
+    gemm_packed_b, gemm_packed_b_unchecked, gemm_packed_b_with, prepack_lhs, prepack_lhs_unchecked,
+    prepack_rhs, prepack_rhs_unchecked,
 };
 #[cfg(feature = "int8")]
 pub use packed::{
-    gemm_i8_packed_b, gemm_i8_packed_b_unchecked, gemm_i8_packed_b_unchecked_with,
-    gemm_i8_packed_b_with, prepack_rhs_i8, prepack_rhs_i8_unchecked,
+    gemm_i8_packed_b, gemm_i8_packed_b_unchecked, gemm_i8_packed_b_with, prepack_rhs_i8,
+    prepack_rhs_i8_unchecked,
 };
 #[cfg(feature = "epilogue")]
 pub use packed::{
-    gemm_packed_a_fused, gemm_packed_a_fused_unchecked, gemm_packed_a_fused_unchecked_with,
-    gemm_packed_a_fused_with, gemm_packed_b_fused, gemm_packed_b_fused_unchecked,
-    gemm_packed_b_fused_unchecked_with, gemm_packed_b_fused_with,
+    gemm_packed_a_fused, gemm_packed_a_fused_unchecked, gemm_packed_a_fused_with,
+    gemm_packed_b_fused, gemm_packed_b_fused_unchecked, gemm_packed_b_fused_with,
 };
 
 /// An immutable strided matrix view over a slice
@@ -358,7 +351,7 @@ fn to_fused_epi<T>(bias: Option<Bias<'_, T>>, act: Option<Activation<T>>) -> Fus
 /// `false`, this maps to [`BiasSpec::None`] and ignores the `bias` pointer. Otherwise
 /// it erases the pointer to the `Send + Sync` [`Ptr`] shim under the chosen axis.
 /// Every `_unchecked` fused entry uses this, including the complex
-/// `gemm_cplx_fused_unchecked_with`, which always passes `act == None` because
+/// `gemm_cplx_fused_unchecked`, which always passes `act == None` because
 /// complex numbers have no ordering activation
 #[cfg(feature = "epilogue")]
 fn to_fused_epi_raw<T>(
@@ -454,61 +447,6 @@ pub fn gemm_with<T: GemmScalar>(
     }
 }
 
-/// The raw engine: `C <- alpha*A*B + beta*C` over pointers and `isize` strides,
-/// with no bounds, alias, or shape checks. Uses the thread-local workspace pool
-///
-/// # Safety
-///
-/// The caller guarantees all of the following:
-///
-/// - `a` and `b` are valid for reads, and `c` is valid for reads and writes, over
-///   every `(i, j)` implied by the dimensions and strides
-/// - `c` does not alias `a` or `b`
-/// - when `beta == 0`, `c` need not be initialized
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_unchecked<T: GemmScalar>(
-    m: usize,
-    k: usize,
-    n: usize,
-    alpha: T,
-    a: *const T,
-    rsa: isize,
-    csa: isize,
-    b: *const T,
-    rsb: isize,
-    csb: isize,
-    beta: T,
-    c: *mut T,
-    rsc: isize,
-    csc: isize,
-    par: Parallelism,
-) {
-    unsafe {
-        workspace::with_thread_pool(|ws| {
-            dispatch::execute(
-                Task {
-                    m,
-                    k,
-                    n,
-                    alpha,
-                    a,
-                    rsa,
-                    csa,
-                    b,
-                    rsb,
-                    csb,
-                    beta,
-                    c,
-                    rsc,
-                    csc,
-                },
-                par,
-                ws,
-            );
-        });
-    }
-}
-
 /// `true` if 2 byte ranges overlap, each given as a base pointer, an element count,
 /// and an element size
 ///
@@ -531,13 +469,20 @@ fn overlaps_bytes(
     a0 < b1 && b0 < a1
 }
 
-/// Like [`gemm_unchecked`] but reuses a caller-owned [`Workspace`]
+/// The raw engine: `C <- alpha*A*B + beta*C` over pointers and `isize` strides,
+/// with no bounds, alias, or shape checks. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 ///
-/// See [`gemm_unchecked`]
+/// The caller guarantees all of the following:
+///
+/// - `a` and `b` are valid for reads, and `c` is valid for reads and writes, over
+///   every `(i, j)` implied by the dimensions and strides
+/// - `c` does not alias `a` or `b`
+/// - when `beta == 0`, `c` need not be initialized
 #[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_unchecked_with<T: GemmScalar>(
+pub unsafe fn gemm_unchecked<T: GemmScalar>(
     ws: &mut Workspace,
     m: usize,
     k: usize,

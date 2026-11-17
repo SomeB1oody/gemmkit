@@ -87,8 +87,8 @@ fn gemm_cplx_common<T, S1, S2, SC>(
     // SAFETY: the dims are validated above. ndarray guarantees the pointer/strides are in-bounds,
     // and `c` (a `&mut` borrow) cannot alias `a`/`b`
     unsafe {
-        match ws {
-            Some(ws) => gemm_cplx_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_cplx_unchecked(
                 ws,
                 m,
                 k,
@@ -107,27 +107,8 @@ fn gemm_cplx_common<T, S1, S2, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_cplx_unchecked(
-                m,
-                k,
-                n,
-                alpha,
-                a.as_ptr(),
-                rsa,
-                csa,
-                conj_a,
-                b.as_ptr(),
-                rsb,
-                csb,
-                conj_b,
-                beta,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -252,8 +233,8 @@ fn gemm_cplx_fused_common<T, S1, S2, SC>(
     // SAFETY: the dims are validated above. ndarray guarantees the pointer/strides are in-bounds,
     // and `c` (a `&mut` borrow) cannot alias `a`/`b`. The bias was validated disjoint from C above
     unsafe {
-        match ws {
-            Some(ws) => gemm_cplx_fused_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_cplx_fused_unchecked(
                 ws,
                 m,
                 k,
@@ -275,29 +256,7 @@ fn gemm_cplx_fused_common<T, S1, S2, SC>(
                 bias_dim,
                 has_bias,
                 par,
-            ),
-            None => gemm_cplx_fused_unchecked(
-                m,
-                k,
-                n,
-                alpha,
-                a.as_ptr(),
-                rsa,
-                csa,
-                conj_a,
-                b.as_ptr(),
-                rsb,
-                csb,
-                conj_b,
-                beta,
-                cp,
-                rsc,
-                csc,
-                bias_ptr,
-                bias_dim,
-                has_bias,
-                par,
-            ),
-        }
+            )
+        })
     }
 }

@@ -59,14 +59,11 @@ fn gemm_common<T: GemmScalar>(
     // reversed view, which gemmkit's unchecked path handles. The `MatMut` exclusive borrow means
     // `c` cannot alias A or B
     unsafe {
-        match ws {
-            Some(ws) => gemm_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_unchecked(
                 ws, m, k, n, alpha, ap, rsa, csa, bp, rsb, csb, beta, cp, rsc, csc, par,
-            ),
-            None => gemm_unchecked(
-                m, k, n, alpha, ap, rsa, csa, bp, rsb, csb, beta, cp, rsc, csc, par,
-            ),
-        }
+            )
+        })
     }
 }
 

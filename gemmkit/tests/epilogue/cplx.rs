@@ -176,17 +176,15 @@ fn cplx_fused_bitwise() {
     cplx_fused_bitwise_for::<Complex<f64>>();
 }
 
-// checked/unchecked twin equivalence: gemm_cplx_fused_unchecked(_with)
+// checked/unchecked twin equivalence: gemm_cplx_fused_unchecked
 
-/// `gemm_cplx_fused` and its raw twins `gemm_cplx_fused_unchecked` (pool) / `_with` (caller-owned
-/// `Workspace`) are **parallel** entry points (the checked one does not call either raw one
-/// internally), so a divergence in the `(ptr, BiasDim, has_bias)` lowering would go undetected.
-/// Drives both raw forms against the checked twin bit-for-bit (re and im) on a driver shape,
+/// `gemm_cplx_fused` and its raw twin `gemm_cplx_fused_unchecked` (once over a fresh
+/// `Workspace`, once over a reused one) are **parallel** entry points (the checked one does not
+/// call the raw one internally), so a divergence in the `(ptr, BiasDim, has_bias)` lowering would go undetected.
+/// Drives both raw calls against the checked twin bit-for-bit (re and im) on a driver shape,
 /// across both bias axes, `has_bias = false`, and a conjugated combination
 fn cplx_fused_unchecked_for<T: Cx>() {
-    use gemmkit::{
-        BiasDim, gemm_cplx_fused, gemm_cplx_fused_unchecked, gemm_cplx_fused_unchecked_with,
-    };
+    use gemmkit::{BiasDim, gemm_cplx_fused, gemm_cplx_fused_unchecked};
 
     let mut rng = Rng::new(0x00CF_11ED);
     let (m, k, n) = (33usize, 24usize, 40usize);
@@ -228,6 +226,7 @@ fn cplx_fused_unchecked_for<T: Cx>() {
             // and any present bias slice is the right length for its axis
             unsafe {
                 gemm_cplx_fused_unchecked(
+                    &mut gemmkit::Workspace::new(),
                     m,
                     k,
                     n,
@@ -249,7 +248,7 @@ fn cplx_fused_unchecked_for<T: Cx>() {
                     has_bias,
                     par,
                 );
-                gemm_cplx_fused_unchecked_with(
+                gemm_cplx_fused_unchecked(
                     &mut ws,
                     m,
                     k,

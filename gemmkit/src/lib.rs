@@ -105,39 +105,31 @@ mod workspace;
 
 #[cfg(feature = "epilogue")]
 pub use api::{
-    Activation, Bias, gemm_batched_fused, gemm_batched_fused_unchecked,
-    gemm_batched_fused_unchecked_with, gemm_batched_fused_with, gemm_fused, gemm_fused_unchecked,
-    gemm_fused_unchecked_with, gemm_fused_with, gemm_map, gemm_map_unchecked,
-    gemm_map_unchecked_with, gemm_map_with, gemm_packed_a_fused, gemm_packed_a_fused_unchecked,
-    gemm_packed_a_fused_unchecked_with, gemm_packed_a_fused_with, gemm_packed_b_fused,
-    gemm_packed_b_fused_unchecked, gemm_packed_b_fused_unchecked_with, gemm_packed_b_fused_with,
+    Activation, Bias, gemm_batched_fused, gemm_batched_fused_unchecked, gemm_batched_fused_with,
+    gemm_fused, gemm_fused_unchecked, gemm_fused_with, gemm_map, gemm_map_unchecked, gemm_map_with,
+    gemm_packed_a_fused, gemm_packed_a_fused_unchecked, gemm_packed_a_fused_with,
+    gemm_packed_b_fused, gemm_packed_b_fused_unchecked, gemm_packed_b_fused_with,
 };
 pub use api::{
     BatchProblem, MatMut, MatRef, PackedLhs, PackedRhs, gemm, gemm_batched,
-    gemm_batched_ptr_unchecked, gemm_batched_slice, gemm_batched_unchecked,
-    gemm_batched_unchecked_with, gemm_batched_with, gemm_packed_a, gemm_packed_a_unchecked,
-    gemm_packed_a_unchecked_with, gemm_packed_a_with, gemm_packed_b, gemm_packed_b_unchecked,
-    gemm_packed_b_unchecked_with, gemm_packed_b_with, gemm_unchecked, gemm_unchecked_with,
-    gemm_with, prepack_lhs, prepack_lhs_unchecked, prepack_rhs, prepack_rhs_unchecked,
+    gemm_batched_ptr_unchecked, gemm_batched_slice, gemm_batched_unchecked, gemm_batched_with,
+    gemm_packed_a, gemm_packed_a_unchecked, gemm_packed_a_with, gemm_packed_b,
+    gemm_packed_b_unchecked, gemm_packed_b_with, gemm_unchecked, gemm_with, prepack_lhs,
+    prepack_lhs_unchecked, prepack_rhs, prepack_rhs_unchecked,
 };
 #[cfg(all(feature = "int8", feature = "epilogue"))]
 pub use api::{
     RequantScale, Requantize, gemm_i8_requant, gemm_i8_requant_u8, gemm_i8_requant_u8_unchecked,
-    gemm_i8_requant_u8_unchecked_with, gemm_i8_requant_u8_with, gemm_i8_requant_unchecked,
-    gemm_i8_requant_unchecked_with, gemm_i8_requant_with,
+    gemm_i8_requant_u8_with, gemm_i8_requant_unchecked, gemm_i8_requant_with,
 };
 #[cfg(feature = "complex")]
-pub use api::{gemm_cplx, gemm_cplx_unchecked, gemm_cplx_unchecked_with, gemm_cplx_with};
+pub use api::{gemm_cplx, gemm_cplx_unchecked, gemm_cplx_with};
 #[cfg(all(feature = "complex", feature = "epilogue"))]
-pub use api::{
-    gemm_cplx_fused, gemm_cplx_fused_unchecked, gemm_cplx_fused_unchecked_with,
-    gemm_cplx_fused_with,
-};
+pub use api::{gemm_cplx_fused, gemm_cplx_fused_unchecked, gemm_cplx_fused_with};
 #[cfg(feature = "int8")]
 pub use api::{
-    gemm_i8, gemm_i8_packed_b, gemm_i8_packed_b_unchecked, gemm_i8_packed_b_unchecked_with,
-    gemm_i8_packed_b_with, gemm_i8_unchecked, gemm_i8_unchecked_with, gemm_i8_with, prepack_rhs_i8,
-    prepack_rhs_i8_unchecked,
+    gemm_i8, gemm_i8_packed_b, gemm_i8_packed_b_unchecked, gemm_i8_packed_b_with,
+    gemm_i8_unchecked, gemm_i8_with, prepack_rhs_i8, prepack_rhs_i8_unchecked,
 };
 #[cfg(feature = "complex")]
 pub use dispatch::ComplexScalar;

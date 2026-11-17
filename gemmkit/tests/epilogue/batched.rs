@@ -192,15 +192,15 @@ fn batched_fused_matches_loop_narrow() {
     matches_loop::<gemmkit::bf16>();
 }
 
-// checked/unchecked twin equivalence: gemm_batched_fused_unchecked(_with)
+// checked/unchecked twin equivalence: gemm_batched_fused_unchecked
 
-/// `gemm_batched_fused` and its raw twins `gemm_batched_fused_unchecked` (pool) / `_with`
-/// (caller-owned `Workspace`) are **parallel** entry points (the checked one does not call either
-/// raw one internally), so a divergence in the raw `(ptr, strides, batch strides, bias)` lowering
-/// would go undetected. Drives both raw forms against the checked twin bit-for-bit (PerRow bias
+/// `gemm_batched_fused` and its raw twin `gemm_batched_fused_unchecked` (once over a fresh
+/// `Workspace`, once over a reused one) are **parallel** entry points (the checked one does not
+/// call the raw one internally), so a divergence in the raw `(ptr, strides, batch strides, bias)` lowering
+/// would go undetected. Drives both raw calls against the checked twin bit-for-bit (PerRow bias
 /// plus LeakyReLU, contiguously-packed elements)
 fn unchecked_matches_checked<T: BEl>() {
-    use gemmkit::{BiasDim, gemm_batched_fused_unchecked, gemm_batched_fused_unchecked_with};
+    use gemmkit::{BiasDim, gemm_batched_fused_unchecked};
 
     let (batch, m, k, n) = (5usize, 31usize, 17usize, 23usize);
     let mut rng = Rng::new(0xBA7C_0FEE);
@@ -236,6 +236,7 @@ fn unchecked_matches_checked<T: BEl>() {
     // pairwise disjoint and alias neither A nor B nor the per-row, length-m shared bias
     unsafe {
         gemm_batched_fused_unchecked(
+            &mut gemmkit::Workspace::new(),
             batch,
             m,
             k,
@@ -260,7 +261,7 @@ fn unchecked_matches_checked<T: BEl>() {
             Some(T::leaky(0.25)),
             par,
         );
-        gemm_batched_fused_unchecked_with(
+        gemm_batched_fused_unchecked(
             &mut ws,
             batch,
             m,

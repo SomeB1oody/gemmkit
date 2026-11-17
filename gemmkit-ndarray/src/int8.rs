@@ -80,8 +80,8 @@ fn gemm_i8_common<S1, S2, SC>(
     // `&mut i32` borrow) cannot alias `a`/`b` (`&i8`), because different element types sit in
     // distinct storage
     unsafe {
-        match ws {
-            Some(ws) => gemm_i8_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_i8_unchecked(
                 ws,
                 m,
                 k,
@@ -98,25 +98,8 @@ fn gemm_i8_common<S1, S2, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_i8_unchecked(
-                m,
-                k,
-                n,
-                alpha,
-                a.as_ptr(),
-                rsa,
-                csa,
-                b.as_ptr(),
-                rsb,
-                csb,
-                beta,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -223,8 +206,8 @@ fn gemm_i8_requant_common<S1, S2, SC>(
     // SAFETY: the dims are validated above. ndarray guarantees the layouts are in-bounds. `c` (a
     // `&mut i8` borrow) cannot alias `a`/`b`, and the bias was validated disjoint from C above
     unsafe {
-        match ws {
-            Some(ws) => gemm_i8_requant_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_i8_requant_unchecked(
                 ws,
                 m,
                 k,
@@ -245,29 +228,8 @@ fn gemm_i8_requant_common<S1, S2, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_i8_requant_unchecked(
-                m,
-                k,
-                n,
-                a.as_ptr(),
-                rsa,
-                csa,
-                b.as_ptr(),
-                rsb,
-                csb,
-                scale,
-                row_scales,
-                has_row_scales,
-                req.zero_point,
-                bias_ptr,
-                has_bias,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -355,8 +317,8 @@ fn gemm_i8_requant_u8_common<S1, S2, SC>(
     // SAFETY: the dims are validated above. ndarray guarantees the layouts are in-bounds. `c` (a
     // `&mut u8` borrow) cannot alias `a`/`b`, and the bias was validated disjoint from C above
     unsafe {
-        match ws {
-            Some(ws) => gemm_i8_requant_u8_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_i8_requant_u8_unchecked(
                 ws,
                 m,
                 k,
@@ -377,28 +339,7 @@ fn gemm_i8_requant_u8_common<S1, S2, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_i8_requant_u8_unchecked(
-                m,
-                k,
-                n,
-                a.as_ptr(),
-                rsa,
-                csa,
-                b.as_ptr(),
-                rsb,
-                csb,
-                scale,
-                row_scales,
-                has_row_scales,
-                req.zero_point,
-                bias_ptr,
-                has_bias,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }

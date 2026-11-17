@@ -86,15 +86,11 @@ fn gemm_fused_common<T: FusedScalar>(
     // handles. The `MatMut` exclusive borrow means `c` cannot alias `a` or `b`, and the bias was
     // validated disjoint from C above
     unsafe {
-        match ws {
-            Some(ws) => gemm_fused_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_fused_unchecked(
                 ws, m, k, n, alpha, ap, rsa, csa, bp, rsb, csb, beta, cp, rsc, csc, bias_ptr,
                 bias_dim, has_bias, act, par,
-            ),
-            None => gemm_fused_unchecked(
-                m, k, n, alpha, ap, rsa, csa, bp, rsb, csb, beta, cp, rsc, csc, bias_ptr, bias_dim,
-                has_bias, act, par,
-            ),
-        }
+            )
+        })
     }
 }

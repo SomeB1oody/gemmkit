@@ -83,14 +83,9 @@ fn gemm_packed_b_common<T: GemmScalar>(
     // exclusive borrow, so it cannot alias A, and `packed` owns its buffer independently of
     // A/C. The core `_unchecked` tier raises the column-major-ish-C panic
     unsafe {
-        match ws {
-            Some(ws) => gemm_packed_b_unchecked_with(
-                ws, alpha, m, ap, rsa, csa, packed, beta, cp, rsc, csc, par,
-            ),
-            None => {
-                gemm_packed_b_unchecked(alpha, m, ap, rsa, csa, packed, beta, cp, rsc, csc, par)
-            }
-        }
+        with_ws(ws, |ws| {
+            gemm_packed_b_unchecked(ws, alpha, m, ap, rsa, csa, packed, beta, cp, rsc, csc, par)
+        })
     }
 }
 
@@ -172,14 +167,9 @@ fn gemm_packed_a_common<T: GemmScalar>(
     // exclusive borrow, so it cannot alias B, and `packed` owns its buffer independently of
     // B/C. The core `_unchecked` tier raises the row-major-ish-C panic
     unsafe {
-        match ws {
-            Some(ws) => gemm_packed_a_unchecked_with(
-                ws, alpha, packed, n, bp, rsb, csb, beta, cp, rsc, csc, par,
-            ),
-            None => {
-                gemm_packed_a_unchecked(alpha, packed, n, bp, rsb, csb, beta, cp, rsc, csc, par)
-            }
-        }
+        with_ws(ws, |ws| {
+            gemm_packed_a_unchecked(ws, alpha, packed, n, bp, rsb, csb, beta, cp, rsc, csc, par)
+        })
     }
 }
 
@@ -280,16 +270,12 @@ fn gemm_packed_b_fused_common<T: FusedScalar>(
     // buffer independently of A/C, and the bias was validated disjoint from C above. The core
     // `_unchecked` tier raises the column-major-ish-C panic
     unsafe {
-        match ws {
-            Some(ws) => gemm_packed_b_fused_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_packed_b_fused_unchecked(
                 ws, alpha, m, ap, rsa, csa, packed, beta, cp, rsc, csc, bias_ptr, bias_dim,
                 has_bias, act, par,
-            ),
-            None => gemm_packed_b_fused_unchecked(
-                alpha, m, ap, rsa, csa, packed, beta, cp, rsc, csc, bias_ptr, bias_dim, has_bias,
-                act, par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -390,15 +376,11 @@ fn gemm_packed_a_fused_common<T: FusedScalar>(
     // buffer independently of B/C, and the bias was validated disjoint from C above. The core
     // `_unchecked` tier raises the row-major-ish-C panic
     unsafe {
-        match ws {
-            Some(ws) => gemm_packed_a_fused_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_packed_a_fused_unchecked(
                 ws, alpha, packed, n, bp, rsb, csb, beta, cp, rsc, csc, bias_ptr, bias_dim,
                 has_bias, act, par,
-            ),
-            None => gemm_packed_a_fused_unchecked(
-                alpha, packed, n, bp, rsb, csb, beta, cp, rsc, csc, bias_ptr, bias_dim, has_bias,
-                act, par,
-            ),
-        }
+            )
+        })
     }
 }

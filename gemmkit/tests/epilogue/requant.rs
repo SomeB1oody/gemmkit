@@ -152,6 +152,7 @@ fn requant_unchecked_matches_checked() {
     // length-m) bias
     unsafe {
         gemm_i8_requant_unchecked(
+            &mut gemmkit::Workspace::new(),
             m,
             k,
             n,
@@ -180,11 +181,11 @@ fn requant_unchecked_matches_checked() {
     );
 }
 
-/// The `_with` twin `gemm_i8_requant_unchecked_with` (caller-owned `Workspace`) must match the
+/// The raw `gemm_i8_requant_unchecked` over a reused caller-owned `Workspace` must match the
 /// checked `gemm_i8_requant_with` twin bit-for-bit on a driver-shaped case (with bias)
 #[test]
 fn requant_unchecked_with_matches_checked() {
-    use gemmkit::{Workspace, gemm_i8_requant_unchecked_with, gemm_i8_requant_with};
+    use gemmkit::{Workspace, gemm_i8_requant_unchecked, gemm_i8_requant_with};
 
     let mut rng = Rng::new(0x5EED_5678);
     let (m, k, n) = (24usize, 33usize, 40usize);
@@ -216,7 +217,7 @@ fn requant_unchecked_with_matches_checked() {
     // SAFETY: valid in-bounds col-major layouts; C aliases neither A/B nor the (per-row, length-m)
     // bias
     unsafe {
-        gemm_i8_requant_unchecked_with(
+        gemm_i8_requant_unchecked(
             &mut ws,
             m,
             k,
@@ -784,6 +785,7 @@ fn requant_u8_unchecked_matches_checked() {
     // length-m) bias
     unsafe {
         gemm_i8_requant_u8_unchecked(
+            &mut gemmkit::Workspace::new(),
             m,
             k,
             n,
@@ -812,11 +814,11 @@ fn requant_u8_unchecked_matches_checked() {
     );
 }
 
-/// The `_with` twin `gemm_i8_requant_u8_unchecked_with` (caller-owned `Workspace`) must match the
+/// The raw `gemm_i8_requant_u8_unchecked` over a reused caller-owned `Workspace` must match the
 /// checked `gemm_i8_requant_u8_with` twin bit-for-bit on a driver-shaped case (with bias)
 #[test]
 fn requant_u8_unchecked_with_matches_checked() {
-    use gemmkit::{Workspace, gemm_i8_requant_u8_unchecked_with, gemm_i8_requant_u8_with};
+    use gemmkit::{Workspace, gemm_i8_requant_u8_unchecked, gemm_i8_requant_u8_with};
 
     let mut rng = Rng::new(0x0075_5E5E);
     let (m, k, n) = (24usize, 33usize, 40usize);
@@ -848,7 +850,7 @@ fn requant_u8_unchecked_with_matches_checked() {
     // SAFETY: valid in-bounds col-major layouts; C aliases neither A/B nor the (per-row, length-m)
     // bias
     unsafe {
-        gemm_i8_requant_u8_unchecked_with(
+        gemm_i8_requant_u8_unchecked(
             &mut ws,
             m,
             k,

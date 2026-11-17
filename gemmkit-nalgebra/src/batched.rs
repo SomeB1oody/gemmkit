@@ -111,6 +111,6 @@ pub fn gemm_batched<T, R1, C1, S1, R2, C2, S2, RC, CC, SC>(
     // cannot coexist. The disjointness gemm_batched_ptr_unchecked requires holds by construction,
     // not by a runtime check
     unsafe {
-        gemm_batched_ptr_unchecked(&problems, par);
+        Workspace::with_thread_local(|ws| gemm_batched_ptr_unchecked(ws, &problems, par));
     }
 }

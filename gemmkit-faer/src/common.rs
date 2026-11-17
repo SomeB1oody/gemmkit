@@ -31,3 +31,12 @@ pub(crate) fn ref_parts<T>(a: MatRef<'_, T>) -> (usize, usize, isize, isize, *co
 pub(crate) fn filled_mat<T: Copy>(m: usize, n: usize, zero: T) -> Mat<T> {
     Mat::from_fn(m, n, |_, _| zero)
 }
+
+/// Run `f` against the caller-owned workspace when one is given, and against this thread's
+/// pooled workspace otherwise. Every `X` / `X_with` entry pair shares one body through this
+pub(crate) fn with_ws<R>(ws: Option<&mut Workspace>, f: impl FnOnce(&mut Workspace) -> R) -> R {
+    match ws {
+        Some(ws) => f(ws),
+        None => Workspace::with_thread_local(f),
+    }
+}

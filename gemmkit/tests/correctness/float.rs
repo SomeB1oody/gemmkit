@@ -420,6 +420,7 @@ fn negative_strides_unchecked() {
         let a_last = abuf.as_ptr().add(((m - 1) as isize * rsa) as usize);
         let c_ptr = cbuf.as_mut_ptr();
         gemm_unchecked(
+            &mut gemmkit::Workspace::new(),
             m,
             k,
             n,

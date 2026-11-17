@@ -64,6 +64,12 @@ pub use gemmkit::ComplexScalar;
 /// The element-type bound of the plain real entries. Re-exported so a wrapper generic over
 /// [`gemm`]/[`dot`]/[`prepack_rhs`] can name the bound without depending on `gemmkit` directly
 pub use gemmkit::GemmScalar;
+#[cfg(all(feature = "complex", feature = "epilogue"))]
+use gemmkit::gemm_cplx_fused_unchecked;
+#[cfg(feature = "complex")]
+use gemmkit::gemm_cplx_unchecked;
+#[cfg(feature = "int8")]
+use gemmkit::gemm_i8_unchecked;
 /// gemmkit's heuristic thresholds: the `tuning::set_*` setters, their getters, and the compiled
 /// defaults. Re-exported so callers need not depend on `gemmkit` directly. The knobs are
 /// process-global atomics, so setting them through a separately resolved 2nd `gemmkit` sets a
@@ -86,9 +92,8 @@ pub use gemmkit::{Complex, c32, c64};
 #[cfg(feature = "epilogue")]
 pub use gemmkit::{FusedScalar, MapScalar};
 use gemmkit::{
-    GemmProblem, gemm_batched_ptr_unchecked, gemm_packed_a_unchecked, gemm_packed_a_unchecked_with,
-    gemm_packed_b_unchecked, gemm_packed_b_unchecked_with, gemm_unchecked, gemm_unchecked_with,
-    prepack_lhs_unchecked, prepack_rhs_unchecked,
+    GemmProblem, gemm_batched_ptr_unchecked, gemm_packed_a_unchecked, gemm_packed_b_unchecked,
+    gemm_unchecked, prepack_lhs_unchecked, prepack_rhs_unchecked,
 };
 /// The handles produced by [`prepack_rhs`]/[`prepack_lhs`] and consumed by the `gemm_packed_*`
 /// entries. Re-exported so callers need not depend on `gemmkit` directly
@@ -106,28 +111,19 @@ pub use gemmkit::{RequantScale, Requantize};
 #[cfg(feature = "half")]
 #[doc(no_inline)]
 pub use gemmkit::{bf16, f16};
-#[cfg(all(feature = "complex", feature = "epilogue"))]
-use gemmkit::{gemm_cplx_fused_unchecked, gemm_cplx_fused_unchecked_with};
-#[cfg(feature = "complex")]
-use gemmkit::{gemm_cplx_unchecked, gemm_cplx_unchecked_with};
 #[cfg(feature = "epilogue")]
 use gemmkit::{
-    gemm_fused_unchecked, gemm_fused_unchecked_with, gemm_map_unchecked, gemm_map_unchecked_with,
-    gemm_packed_a_fused_unchecked, gemm_packed_a_fused_unchecked_with,
-    gemm_packed_b_fused_unchecked, gemm_packed_b_fused_unchecked_with,
+    gemm_fused_unchecked, gemm_map_unchecked, gemm_packed_a_fused_unchecked,
+    gemm_packed_b_fused_unchecked,
 };
 #[cfg(all(feature = "int8", feature = "epilogue"))]
-use gemmkit::{
-    gemm_i8_requant_u8_unchecked, gemm_i8_requant_u8_unchecked_with, gemm_i8_requant_unchecked,
-    gemm_i8_requant_unchecked_with,
-};
-#[cfg(feature = "int8")]
-use gemmkit::{gemm_i8_unchecked, gemm_i8_unchecked_with};
+use gemmkit::{gemm_i8_requant_u8_unchecked, gemm_i8_requant_unchecked};
 
 // batched GEMM over a slice of per-element (A, B) / C view triples
 mod batched;
 // shared view-adapter helpers used by every other module in this crate
 mod common;
+use common::with_ws;
 // complex GEMM entries with optional per-operand conjugation
 #[cfg(feature = "complex")]
 mod cplx;

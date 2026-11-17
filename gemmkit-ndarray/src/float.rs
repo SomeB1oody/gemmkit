@@ -74,8 +74,8 @@ fn gemm_common<T, S1, S2, SC>(
     // SAFETY: dims are validated above. ndarray guarantees the pointer and strides are
     // in-bounds. `c` (a `&mut` borrow) cannot alias `a` or `b`
     unsafe {
-        match ws {
-            Some(ws) => gemm_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_unchecked(
                 ws,
                 m,
                 k,
@@ -92,25 +92,8 @@ fn gemm_common<T, S1, S2, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_unchecked(
-                m,
-                k,
-                n,
-                alpha,
-                a.as_ptr(),
-                rsa,
-                csa,
-                b.as_ptr(),
-                rsb,
-                csb,
-                beta,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 

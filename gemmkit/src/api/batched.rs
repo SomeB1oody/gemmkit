@@ -253,7 +253,7 @@ pub fn gemm_batched_with<T: GemmScalar>(
     // SAFETY: validate_batched_views has confirmed the shapes, bounds, disjointness, and
     // non-aliasing above
     unsafe {
-        gemm_batched_unchecked_with(
+        gemm_batched_unchecked(
             ws,
             batch,
             a.rows,
@@ -438,8 +438,8 @@ pub fn gemm_batched_fused_with<T: FusedScalar>(
 /// per-element shape with the shared bias/activation of [`gemm_fused_unchecked`]. Element `e`
 /// is based at `a + e*a_batch_stride` / `b + e*b_batch_stride` / `c + e*c_batch_stride`, all
 /// sharing the single-element shape `(m, k, n)` and element strides. The 1 `bias` (a
-/// `(ptr, dim)` pair, read only when `has_bias`) and 1 `act` apply to every element. Uses the
-/// thread-local workspace pool
+/// `(ptr, dim)` pair, read only when `has_bias`) and 1 `act` apply to every element. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 /// For every element `e in 0..batch`:
@@ -457,70 +457,6 @@ pub fn gemm_batched_fused_with<T: FusedScalar>(
 #[cfg(feature = "epilogue")]
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_batched_fused_unchecked<T: FusedScalar>(
-    batch: usize,
-    m: usize,
-    k: usize,
-    n: usize,
-    alpha: T,
-    a: *const T,
-    rsa: isize,
-    csa: isize,
-    a_batch_stride: isize,
-    b: *const T,
-    rsb: isize,
-    csb: isize,
-    b_batch_stride: isize,
-    beta: T,
-    c: *mut T,
-    rsc: isize,
-    csc: isize,
-    c_batch_stride: isize,
-    bias: *const T,
-    bias_dim: BiasDim,
-    has_bias: bool,
-    act: Option<Activation<T>>,
-    par: Parallelism,
-) {
-    // SAFETY: preconditions satisfied by the caller, per # Safety above
-    unsafe {
-        workspace::with_thread_pool(|ws| {
-            gemm_batched_fused_unchecked_with(
-                ws,
-                batch,
-                m,
-                k,
-                n,
-                alpha,
-                a,
-                rsa,
-                csa,
-                a_batch_stride,
-                b,
-                rsb,
-                csb,
-                b_batch_stride,
-                beta,
-                c,
-                rsc,
-                csc,
-                c_batch_stride,
-                bias,
-                bias_dim,
-                has_bias,
-                act,
-                par,
-            );
-        });
-    }
-}
-
-/// As [`gemm_batched_fused_unchecked`] but with a caller-owned [`Workspace`]
-///
-/// # Safety
-/// See [`gemm_batched_fused_unchecked`]
-#[cfg(feature = "epilogue")]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_batched_fused_unchecked_with<T: FusedScalar>(
     ws: &mut Workspace,
     batch: usize,
     m: usize,
@@ -579,8 +515,8 @@ pub unsafe fn gemm_batched_fused_unchecked_with<T: FusedScalar>(
 /// bounds, alias, or shape checks. Element `e` is based at `a + e*a_batch_stride` /
 /// `b + e*b_batch_stride` / `c + e*c_batch_stride`, all sharing the single-element shape
 /// `(m, k, n)` and element strides. Adapter crates (e.g. an ndarray `Array3` batched on axis 0)
-/// and FFI callers that supply their own pointers or arbitrary strides use this path. Uses the
-/// thread-local workspace pool
+/// and FFI callers that supply their own pointers or arbitrary strides use this path. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 /// For every element `e in 0..batch`:
@@ -592,61 +528,6 @@ pub unsafe fn gemm_batched_fused_unchecked_with<T: FusedScalar>(
 /// - A batch stride may be `0` (broadcast) only for the read-only `A`/`B`, never `C`
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_batched_unchecked<T: GemmScalar>(
-    batch: usize,
-    m: usize,
-    k: usize,
-    n: usize,
-    alpha: T,
-    a: *const T,
-    rsa: isize,
-    csa: isize,
-    a_batch_stride: isize,
-    b: *const T,
-    rsb: isize,
-    csb: isize,
-    b_batch_stride: isize,
-    beta: T,
-    c: *mut T,
-    rsc: isize,
-    csc: isize,
-    c_batch_stride: isize,
-    par: Parallelism,
-) {
-    // SAFETY: preconditions satisfied by the caller, per # Safety above
-    unsafe {
-        workspace::with_thread_pool(|ws| {
-            gemm_batched_unchecked_with(
-                ws,
-                batch,
-                m,
-                k,
-                n,
-                alpha,
-                a,
-                rsa,
-                csa,
-                a_batch_stride,
-                b,
-                rsb,
-                csb,
-                b_batch_stride,
-                beta,
-                c,
-                rsc,
-                csc,
-                c_batch_stride,
-                par,
-            );
-        });
-    }
-}
-
-/// As [`gemm_batched_unchecked`] but with a caller-owned [`Workspace`]
-///
-/// # Safety
-/// See [`gemm_batched_unchecked`]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_batched_unchecked_with<T: GemmScalar>(
     ws: &mut Workspace,
     batch: usize,
     m: usize,
@@ -702,21 +583,22 @@ pub unsafe fn gemm_batched_unchecked_with<T: GemmScalar>(
 /// [`gemm_batched_slice`], for callers (FFI, adapters) that validate their own inputs and may
 /// use arbitrary pointers or negative strides. Deterministic across thread counts, since each
 /// element runs wholly on 1 worker, and takes the `problems` slice as-is with no per-call
-/// allocation
+/// allocation. A schedule that runs the elements in sequence packs through `ws`. The
+/// batch-parallel schedule packs through each worker's own thread-local pool instead, since 1
+/// `Workspace` cannot back concurrent workers
 ///
 /// # Safety
 /// For each problem, `a`/`b` are valid for reads and `c` for read+write over the shape and
 /// strides. When `beta == 0`, `c` need not be initialized. Across the batch, the `c` regions
 /// must be pairwise disjoint and none may alias any `a`/`b`, since writes run concurrently
 pub unsafe fn gemm_batched_ptr_unchecked<T: GemmScalar>(
+    ws: &mut Workspace,
     problems: &[GemmProblem<T>],
     par: Parallelism,
 ) {
     // SAFETY: caller guarantees each problem's pointers are valid and the outputs are pairwise
     // disjoint and do not alias inputs
-    unsafe {
-        workspace::with_thread_pool(|ws| crate::special::batched::run_ptr(problems, par, ws));
-    }
+    unsafe { crate::special::batched::run_ptr(problems, par, ws) }
 }
 
 /// 1 element of a checked pointer-array batched GEMM ([`gemm_batched_slice`]):

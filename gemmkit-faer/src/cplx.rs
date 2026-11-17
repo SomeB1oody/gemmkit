@@ -74,15 +74,12 @@ fn gemm_cplx_common<T: ComplexScalar>(
     // a reversed view, which gemmkit handles. `c` is a `MatMut` exclusive borrow, so it cannot
     // alias `a` or `b`
     unsafe {
-        match ws {
-            Some(ws) => gemm_cplx_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_cplx_unchecked(
                 ws, m, k, n, alpha, ap, rsa, csa, conj_a, bp, rsb, csb, conj_b, beta, cp, rsc, csc,
                 par,
-            ),
-            None => gemm_cplx_unchecked(
-                m, k, n, alpha, ap, rsa, csa, conj_a, bp, rsb, csb, conj_b, beta, cp, rsc, csc, par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -191,15 +188,11 @@ fn gemm_cplx_fused_common<T: ComplexScalar>(
     // a reversed view, which the raw engine handles. `c` is a `MatMut` exclusive borrow, so it
     // cannot alias `a` or `b`, and the bias was validated disjoint from `C` above
     unsafe {
-        match ws {
-            Some(ws) => gemm_cplx_fused_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_cplx_fused_unchecked(
                 ws, m, k, n, alpha, ap, rsa, csa, conj_a, bp, rsb, csb, conj_b, beta, cp, rsc, csc,
                 bias_ptr, bias_dim, has_bias, par,
-            ),
-            None => gemm_cplx_fused_unchecked(
-                m, k, n, alpha, ap, rsa, csa, conj_a, bp, rsb, csb, conj_b, beta, cp, rsc, csc,
-                bias_ptr, bias_dim, has_bias, par,
-            ),
-        }
+            )
+        })
     }
 }

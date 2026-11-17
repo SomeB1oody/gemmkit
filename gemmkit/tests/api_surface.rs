@@ -1,9 +1,9 @@
 //! Coverage for public API surface that a correctness sweep would not otherwise reach: the
 //! [`MatRef`]/[`MatMut`] shape accessors, the [`Workspace`] constructors, and the raw
-//! `gemm_unchecked_with` entry point over a caller-owned workspace
+//! `gemm_unchecked` entry point over a caller-owned workspace
 #![cfg(all(not(miri), not(target_family = "wasm")))]
 
-use gemmkit::{MatMut, MatRef, Parallelism, Workspace, gemm, gemm_unchecked_with};
+use gemmkit::{MatMut, MatRef, Parallelism, Workspace, gemm, gemm_unchecked};
 
 /// `rows()`/`cols()` report the logical shape passed to a view's constructor, regardless of
 /// which constructor built it or what strides it carries
@@ -29,9 +29,9 @@ fn matref_matmut_accessors() {
 }
 
 /// An empty `Workspace` (`default()`, `new()`, or `with_capacity(0)`) and a pre-sized one both
-/// drive `gemm_unchecked_with` to the same result as the safe, allocating `gemm` entry
+/// drive `gemm_unchecked` to the same result as the safe, allocating `gemm` entry
 #[test]
-fn workspace_constructors_and_unchecked_with() {
+fn workspace_constructors_and_unchecked() {
     let (m, k, n) = (48usize, 40, 32);
     let a: Vec<f32> = (0..m * k).map(|i| (i % 13) as f32 * 0.1 - 0.6).collect();
     let b: Vec<f32> = (0..k * n).map(|i| (i % 11) as f32 * 0.2 - 1.0).collect();
@@ -61,7 +61,7 @@ fn workspace_constructors_and_unchecked_with() {
         // SAFETY: row-major strides are in bounds for m/k/n, and C (its own Vec) aliases
         // neither A nor B
         unsafe {
-            gemm_unchecked_with(
+            gemm_unchecked(
                 ws,
                 m,
                 k,
@@ -80,10 +80,7 @@ fn workspace_constructors_and_unchecked_with() {
                 Parallelism::Serial,
             );
         }
-        assert_eq!(
-            c, c_ref,
-            "gemm_unchecked_with must match the safe gemm entry"
-        );
+        assert_eq!(c, c_ref, "gemm_unchecked must match the safe gemm entry");
     }
 }
 

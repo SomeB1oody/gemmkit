@@ -109,8 +109,8 @@ fn gemm_map_common<T, R1, C1, S1, R2, C2, S2, RC, CC, SC>(
     // valid in-bounds layout, and `c` (a `&mut` borrow) cannot alias `a` or `b`. `f` is total, so
     // it accepts every element the engine stores
     unsafe {
-        match ws {
-            Some(ws) => gemm_map_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_map_unchecked(
                 ws,
                 m,
                 k,
@@ -128,25 +128,7 @@ fn gemm_map_common<T, R1, C1, S1, R2, C2, S2, RC, CC, SC>(
                 csc,
                 f,
                 par,
-            ),
-            None => gemm_map_unchecked(
-                m,
-                k,
-                n,
-                alpha,
-                a.as_ptr(),
-                rsa,
-                csa,
-                b.as_ptr(),
-                rsb,
-                csb,
-                beta,
-                cp,
-                rsc,
-                csc,
-                f,
-                par,
-            ),
-        }
+            )
+        })
     }
 }

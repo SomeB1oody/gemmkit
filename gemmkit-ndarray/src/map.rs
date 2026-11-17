@@ -91,8 +91,8 @@ fn gemm_map_common<T, S1, S2, SC>(
     // in-bounds, and `c` (a `&mut` borrow) cannot alias `a` or `b`. `f` is total, applied to
     // every output element, which is what the `_unchecked` closure contract requires
     unsafe {
-        match ws {
-            Some(ws) => gemm_map_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_map_unchecked(
                 ws,
                 m,
                 k,
@@ -110,25 +110,7 @@ fn gemm_map_common<T, S1, S2, SC>(
                 csc,
                 f,
                 par,
-            ),
-            None => gemm_map_unchecked(
-                m,
-                k,
-                n,
-                alpha,
-                a.as_ptr(),
-                rsa,
-                csa,
-                b.as_ptr(),
-                rsb,
-                csb,
-                beta,
-                cp,
-                rsc,
-                csc,
-                f,
-                par,
-            ),
-        }
+            )
+        })
     }
 }

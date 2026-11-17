@@ -119,8 +119,8 @@ fn gemm_fused_common<T, R1, C1, S1, R2, C2, S2, RC, CC, SC>(
     // valid in-bounds layout, and `c` (a `&mut` borrow) cannot alias `a` or `b`. The bias was
     // checked disjoint from `C` above
     unsafe {
-        match ws {
-            Some(ws) => gemm_fused_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_fused_unchecked(
                 ws,
                 m,
                 k,
@@ -141,28 +141,7 @@ fn gemm_fused_common<T, R1, C1, S1, R2, C2, S2, RC, CC, SC>(
                 has_bias,
                 act,
                 par,
-            ),
-            None => gemm_fused_unchecked(
-                m,
-                k,
-                n,
-                alpha,
-                a.as_ptr(),
-                rsa,
-                csa,
-                b.as_ptr(),
-                rsb,
-                csb,
-                beta,
-                cp,
-                rsc,
-                csc,
-                bias_ptr,
-                bias_dim,
-                has_bias,
-                act,
-                par,
-            ),
-        }
+            )
+        })
     }
 }

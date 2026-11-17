@@ -308,7 +308,7 @@ pub(crate) unsafe fn run_ptr<T: GemmScalar>(
         let n_threads = par.resolve_batch_flat(total_mnk, problems.len());
         if n_threads <= 1 {
             for p in problems {
-                dispatch::execute(p.task(), Parallelism::Serial, ws);
+                dispatch::execute(*p, Parallelism::Serial, ws);
             }
             return;
         }
@@ -326,7 +326,7 @@ pub(crate) unsafe fn run_ptr<T: GemmScalar>(
             workspace::with_thread_pool(|wsb| {
                 while let Some((s, e)) = cur.next_chunk() {
                     for pi in s..e {
-                        let task = (*(bp.0 as *const GemmProblem<T>).add(pi)).task();
+                        let task = *(bp.0 as *const GemmProblem<T>).add(pi);
                         dispatch::execute(task, Parallelism::Serial, wsb);
                     }
                 }

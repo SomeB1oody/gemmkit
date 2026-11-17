@@ -1,7 +1,7 @@
 //! Complex GEMM entries (`c32`/`c64`, feature `complex`): `C <- alpha*op(A)*op(B) + beta*C`,
 //! where `op` optionally conjugates an operand. [`gemm_cplx`] and [`gemm_cplx_with`] are the
-//! checked entries over [`MatRef`]/[`MatMut`]. [`gemm_cplx_unchecked`] and
-//! [`gemm_cplx_unchecked_with`] are the raw pointer and `isize`-stride equivalents. Under
+//! checked entries over [`MatRef`]/[`MatMut`]. [`gemm_cplx_unchecked`] is
+//! the raw pointer and `isize`-stride equivalent. Under
 //! feature `epilogue`, [`gemm_cplx_fused`] and its siblings add a fused per-row or per-col
 //! bias. Complex numbers have no activation, because an ordering-based activation has no
 //! definition there
@@ -189,8 +189,8 @@ pub fn gemm_cplx_fused_with<T: ComplexScalar>(
 /// `isize` strides, with no bounds, alias, or shape checks: the raw-parts form of
 /// [`gemm_cplx_fused`]. `op` conjugates an operand when its `conj_*` flag is set. `bias` is a
 /// `(ptr, dim)` pair, read only when `has_bias`, and added verbatim, never conjugated. There is
-/// no activation parameter, since it has no definition on complex numbers. Uses the
-/// thread-local workspace pool
+/// no activation parameter, since it has no definition on complex numbers. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 /// As [`gemm_cplx_unchecked`], plus: when `has_bias`, `bias` is valid for reads of `m`
@@ -198,45 +198,6 @@ pub fn gemm_cplx_fused_with<T: ComplexScalar>(
 #[cfg(all(feature = "complex", feature = "epilogue"))]
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_cplx_fused_unchecked<T: ComplexScalar>(
-    m: usize,
-    k: usize,
-    n: usize,
-    alpha: T,
-    a: *const T,
-    rsa: isize,
-    csa: isize,
-    conj_a: bool,
-    b: *const T,
-    rsb: isize,
-    csb: isize,
-    conj_b: bool,
-    beta: T,
-    c: *mut T,
-    rsc: isize,
-    csc: isize,
-    bias: *const T,
-    bias_dim: BiasDim,
-    has_bias: bool,
-    par: Parallelism,
-) {
-    // SAFETY: preconditions satisfied by the caller, per # Safety above
-    unsafe {
-        workspace::with_thread_pool(|ws| {
-            gemm_cplx_fused_unchecked_with(
-                ws, m, k, n, alpha, a, rsa, csa, conj_a, b, rsb, csb, conj_b, beta, c, rsc, csc,
-                bias, bias_dim, has_bias, par,
-            );
-        });
-    }
-}
-
-/// As [`gemm_cplx_fused_unchecked`] but with a caller-owned [`Workspace`]
-///
-/// # Safety
-/// See [`gemm_cplx_fused_unchecked`]
-#[cfg(all(feature = "complex", feature = "epilogue"))]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_cplx_fused_unchecked_with<T: ComplexScalar>(
     ws: &mut Workspace,
     m: usize,
     k: usize,
@@ -293,7 +254,8 @@ pub unsafe fn gemm_cplx_fused_unchecked_with<T: ComplexScalar>(
 /// strides, with no bounds, alias, or shape checks: the complex counterpart of
 /// [`gemm_unchecked`], where `op` conjugates an operand when its `conj_*` flag is set. Adapter
 /// crates (e.g. ndarray) use this path to express transposed or negative strides that the
-/// checked API rejects. Uses the thread-local workspace pool
+/// checked API rejects. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// # Safety
 /// The caller guarantees `a`/`b` valid for reads and `c` for read+write over every
@@ -302,41 +264,6 @@ pub unsafe fn gemm_cplx_fused_unchecked_with<T: ComplexScalar>(
 #[cfg(feature = "complex")]
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_cplx_unchecked<T: ComplexScalar>(
-    m: usize,
-    k: usize,
-    n: usize,
-    alpha: T,
-    a: *const T,
-    rsa: isize,
-    csa: isize,
-    conj_a: bool,
-    b: *const T,
-    rsb: isize,
-    csb: isize,
-    conj_b: bool,
-    beta: T,
-    c: *mut T,
-    rsc: isize,
-    csc: isize,
-    par: Parallelism,
-) {
-    unsafe {
-        workspace::with_thread_pool(|ws| {
-            gemm_cplx_unchecked_with(
-                ws, m, k, n, alpha, a, rsa, csa, conj_a, b, rsb, csb, conj_b, beta, c, rsc, csc,
-                par,
-            );
-        });
-    }
-}
-
-/// As [`gemm_cplx_unchecked`] but with a caller-owned [`Workspace`]
-///
-/// # Safety
-/// See [`gemm_cplx_unchecked`]
-#[cfg(feature = "complex")]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_cplx_unchecked_with<T: ComplexScalar>(
     ws: &mut Workspace,
     m: usize,
     k: usize,

@@ -3,10 +3,10 @@
 //! over `C` instead of a GEMM followed by a separate scalar map
 //!
 //! [`Bias`] and [`Activation`] select the epilogue. [`gemm_fused`] / [`gemm_fused_with`] are
-//! the checked entries over [`MatRef`]/[`MatMut`], and [`gemm_fused_unchecked`] /
-//! [`gemm_fused_unchecked_with`] are the raw pointer + `isize`-stride equivalents. With no bias
+//! the checked entries over [`MatRef`]/[`MatMut`], and [`gemm_fused_unchecked`] is
+//! the raw pointer + `isize`-stride equivalent. With no bias
 //! and no activation, the checked entries fall back to the plain, unfused engine. The raw
-//! entries instead run the fused engine with a no-op epilogue
+//! entry instead runs the fused engine with a no-op epilogue
 use super::*;
 use crate::dispatch::FusedScalar;
 use crate::kernel::epilogue::{BiasDim, FusedEpi};
@@ -135,7 +135,8 @@ pub fn gemm_fused_with<T: FusedScalar>(
 
 /// The raw fused engine: `C <- act(alpha*A*B + beta*C + bias)` over pointers and `isize`
 /// strides, with no bounds, alias, or shape checks. `bias` is a `(ptr, dim)` pair, read only
-/// when `has_bias`. Uses the thread-local workspace pool
+/// when `has_bias`. Packs through the caller-owned
+/// [`Workspace`] `ws`
 ///
 /// Accepts `f32`/`f64` and, under `half`, `f16`/`bf16`. Narrow types get the same pre-narrow
 /// `f32` epilogue precision as [`gemm_fused`], so the result is not bitwise-equal to
@@ -147,41 +148,6 @@ pub fn gemm_fused_with<T: FusedScalar>(
 /// caller's responsibility, since the checked API rejects it
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_fused_unchecked<T: FusedScalar>(
-    m: usize,
-    k: usize,
-    n: usize,
-    alpha: T,
-    a: *const T,
-    rsa: isize,
-    csa: isize,
-    b: *const T,
-    rsb: isize,
-    csb: isize,
-    beta: T,
-    c: *mut T,
-    rsc: isize,
-    csc: isize,
-    bias: *const T,
-    bias_dim: BiasDim,
-    has_bias: bool,
-    act: Option<Activation<T>>,
-    par: Parallelism,
-) {
-    let epi = to_fused_epi_raw(bias, bias_dim, has_bias, act);
-    // SAFETY: preconditions satisfied by the caller, per # Safety above
-    unsafe {
-        fused_unchecked_impl(
-            None, m, k, n, alpha, a, rsa, csa, b, rsb, csb, beta, c, rsc, csc, epi, par,
-        );
-    }
-}
-
-/// As [`gemm_fused_unchecked`] but with a caller-owned [`Workspace`]
-///
-/// # Safety
-/// See [`gemm_fused_unchecked`]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_fused_unchecked_with<T: FusedScalar>(
     ws: &mut Workspace,
     m: usize,
     k: usize,
@@ -207,30 +173,13 @@ pub unsafe fn gemm_fused_unchecked_with<T: FusedScalar>(
     // SAFETY: preconditions satisfied by the caller, per # Safety above
     unsafe {
         fused_unchecked_impl(
-            Some(ws),
-            m,
-            k,
-            n,
-            alpha,
-            a,
-            rsa,
-            csa,
-            b,
-            rsb,
-            csb,
-            beta,
-            c,
-            rsc,
-            csc,
-            epi,
-            par,
+            ws, m, k, n, alpha, a, rsa, csa, b, rsb, csb, beta, c, rsc, csc, epi, par,
         );
     }
 }
 
-/// Shared body for [`gemm_fused_unchecked`] and [`gemm_fused_unchecked_with`]: builds the
-/// [`Task`] and runs the fused engine, either on a caller-owned [`Workspace`] (`ws = Some`) or
-/// the thread-local pool (`ws = None`). `epi` arrives already lowered by [`to_fused_epi_raw`]
+/// Shared body for [`gemm_fused_with`] and [`gemm_fused_unchecked`]: builds the
+/// [`Task`] and runs the fused engine on the caller-owned [`Workspace`]. `epi` arrives already lowered by [`to_fused_epi_raw`]
 ///
 /// # Safety
 /// As [`gemm_fused_unchecked`]: `a`/`b` valid for reads and `c` for read+write over the shape
@@ -238,7 +187,7 @@ pub unsafe fn gemm_fused_unchecked_with<T: FusedScalar>(
 /// disjoint from `c`
 #[allow(clippy::too_many_arguments)]
 unsafe fn fused_unchecked_impl<T: FusedScalar>(
-    ws: Option<&mut Workspace>,
+    ws: &mut Workspace,
     m: usize,
     k: usize,
     n: usize,
@@ -273,10 +222,5 @@ unsafe fn fused_unchecked_impl<T: FusedScalar>(
         csc,
     };
     // SAFETY: preconditions satisfied by the caller, per # Safety above
-    unsafe {
-        match ws {
-            Some(ws) => dispatch::execute_fused(task, epi, par, ws),
-            None => workspace::with_thread_pool(|ws| dispatch::execute_fused(task, epi, par, ws)),
-        }
-    }
+    unsafe { dispatch::execute_fused(task, epi, par, ws) }
 }

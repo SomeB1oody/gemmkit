@@ -12,23 +12,23 @@ If none of that describes you, use the safe API. The unchecked tier is not faste
 
 ## The catalog
 
-Every safe entry has a raw twin, named by appending `_unchecked`, and most also offer a `_with` form that takes a caller-owned workspace (next section). The full raw surface, by family:
+Every safe entry has one raw twin, named by appending `_unchecked`. A raw entry that needs packing scratch takes a caller-owned workspace as its first argument (next section). The full raw surface, by family:
 
 | Family | Raw entries | Feature |
 | --- | --- | --- |
-| Plain GEMM | `gemm_unchecked`, `gemm_unchecked_with` | core (`f32`/`f64`, plus `f16`/`bf16` under `half`) |
-| Complex | `gemm_cplx_unchecked`, `gemm_cplx_unchecked_with` | `complex` |
-| Integer | `gemm_i8_unchecked`, `gemm_i8_unchecked_with` | `int8` |
-| Fused bias/activation | `gemm_fused_unchecked`, `gemm_fused_unchecked_with` | `epilogue` |
-| Map (per-element closure) | `gemm_map_unchecked`, `gemm_map_unchecked_with` | `epilogue` |
-| Complex fused | `gemm_cplx_fused_unchecked`, `gemm_cplx_fused_unchecked_with` | `complex` + `epilogue` |
-| Requantize | `gemm_i8_requant_unchecked`, `gemm_i8_requant_u8_unchecked` (+ `_with`) | `int8` + `epilogue` |
-| Strided batched | `gemm_batched_unchecked`, `gemm_batched_unchecked_with` | core |
+| Plain GEMM | `gemm_unchecked` | core (`f32`/`f64`, plus `f16`/`bf16` under `half`) |
+| Complex | `gemm_cplx_unchecked` | `complex` |
+| Integer | `gemm_i8_unchecked` | `int8` |
+| Fused bias/activation | `gemm_fused_unchecked` | `epilogue` |
+| Map (per-element closure) | `gemm_map_unchecked` | `epilogue` |
+| Complex fused | `gemm_cplx_fused_unchecked` | `complex` + `epilogue` |
+| Requantize | `gemm_i8_requant_unchecked`, `gemm_i8_requant_u8_unchecked` | `int8` + `epilogue` |
+| Strided batched | `gemm_batched_unchecked` | core |
 | Pointer-array batched | `gemm_batched_ptr_unchecked` | core |
-| Batched fused | `gemm_batched_fused_unchecked`, `gemm_batched_fused_unchecked_with` | `epilogue` |
+| Batched fused | `gemm_batched_fused_unchecked` | `epilogue` |
 | Prepack | `prepack_rhs_unchecked`, `prepack_lhs_unchecked`, `prepack_rhs_i8_unchecked` | core / `int8` |
-| Consume prepacked | `gemm_packed_a_unchecked`, `gemm_packed_b_unchecked` (+ `_with`, `_fused_`) | core / `epilogue` |
-| Consume prepacked (i8) | `gemm_i8_packed_b_unchecked` (+ `_with`) | `int8` |
+| Consume prepacked | `gemm_packed_a_unchecked`, `gemm_packed_b_unchecked` (+ `_fused_`) | core / `epilogue` |
+| Consume prepacked (i8) | `gemm_i8_packed_b_unchecked` | `int8` |
 
 The pointer-array batched form is worth calling out. `gemm_batched_ptr_unchecked` takes a slice of `GemmProblem<T>`, each with its own shape and its own pointers. So a batch can mix sizes, and it can scatter its operands anywhere in memory. It has no safe counterpart of the same shape. Expressing "an array of independent raw problems" is precisely what the raw tier is for. The nalgebra and faer adapters build their batched GEMM on top of it.
 
@@ -44,7 +44,7 @@ One relaxation comes with the territory. When `beta == 0`, the output is not rea
 
 ## Reusing a workspace
 
-Each raw entry comes in 2 allocation flavors. The plain form, `gemm_unchecked`, borrows the thread-local packing pool. It allocates at most once per thread. The `_with` form, `gemm_unchecked_with`, takes a `&mut Workspace` that you own instead:
+A raw entry has no pooled form. It always takes a `&mut Workspace` as its first argument. The simplest choice is a workspace that you own:
 
 ```rust
 use gemmkit::{Workspace, Parallelism};
@@ -54,23 +54,25 @@ let mut ws = Workspace::new();
 for _ in 0..iters {
     // SAFETY: pointers/strides valid, c uniquely addressed, c disjoint from a/b
     unsafe {
-        gemmkit::gemm_unchecked_with(
+        gemmkit::gemm_unchecked(
             &mut ws, m, k, n,
             1.0_f32, a, rsa, csa, b, rsb, csb, 0.0_f32, c, rsc, csc,
             Parallelism::Serial,
         );
-    }
+    });
 }
 ```
 
 The workspace grows to fit the largest problem it has served. It reuses that allocation thereafter, so a hot loop of GEMMs reaches zero steady-state allocation. This is the mechanism that `no_std` builds rely on for reuse, since they have no thread-local pool. It is equally useful under `std`, for real-time or latency-sensitive loops where you want allocation off the hot path.
+
+If you do not want to hold a workspace, `Workspace::with_thread_local` lends you the thread-local pool that the checked `gemm` uses. It allocates at most once per thread. Without `std` there is no pool, and it hands out a fresh workspace on each call. The worked example below uses it.
 
 ## A worked example: a custom tile type
 
 Suppose your code already carries its own dense row-major matrix, and you want to multiply two of them without copying into a `MatRef`:
 
 ```rust
-use gemmkit::{gemm_unchecked, Parallelism};
+use gemmkit::{gemm_unchecked, Parallelism, Workspace};
 
 // a dense row-major matrix the caller already owns
 struct Tile {
@@ -88,8 +90,9 @@ fn matmul(a: &Tile, b: &Tile, c: &mut Tile) {
     // SAFETY: shapes checked above; each tile owns a dense rows*cols buffer, so
     // every addressed element is in bounds; c is a distinct &mut, so it cannot
     // alias a or b, and a dense layout addresses each (i, j) once
-    unsafe {
+    Workspace::with_thread_local(|ws| unsafe {
         gemm_unchecked(
+            ws,
             a.rows, a.cols, b.cols,
             1.0_f32,
             a.data.as_ptr(), a.cols as isize, 1,
@@ -98,7 +101,7 @@ fn matmul(a: &Tile, b: &Tile, c: &mut Tile) {
             c.data.as_mut_ptr(), c.cols as isize, 1,
             Parallelism::Serial,
         );
-    }
+    });
 }
 ```
 

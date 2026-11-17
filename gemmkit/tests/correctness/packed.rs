@@ -106,6 +106,7 @@ fn packed_unchecked_matches_gemm() {
                     // c does not alias abuf
                     unsafe {
                         gemmkit::gemm_packed_b_unchecked(
+                            &mut gemmkit::Workspace::new(),
                             al as f32,
                             m,
                             abuf.as_ptr(),
@@ -147,6 +148,7 @@ fn packed_unchecked_matches_gemm() {
                     // c does not alias bbuf
                     unsafe {
                         gemmkit::gemm_packed_a_unchecked(
+                            &mut gemmkit::Workspace::new(),
                             al as f32,
                             &packed,
                             n,
@@ -341,6 +343,7 @@ fn packed_i8_unchecked_matches_gemm_i8() {
                 // not alias a
                 unsafe {
                     gemmkit::gemm_i8_packed_b_unchecked(
+                        &mut gemmkit::Workspace::new(),
                         alpha,
                         m,
                         a.as_ptr(),

@@ -117,8 +117,8 @@ fn gemm_packed_b_common<T, R1, C1, S1, RC, CC, SC>(
     // SAFETY: nalgebra guarantees A/C layouts are valid in-bounds. `c` (a `&mut` borrow) cannot
     // alias A, and the prepacked B lives in its own owned buffer, not in A's or C's storage
     unsafe {
-        match ws {
-            Some(ws) => gemm_packed_b_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_packed_b_unchecked(
                 ws,
                 alpha,
                 m,
@@ -131,21 +131,8 @@ fn gemm_packed_b_common<T, R1, C1, S1, RC, CC, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_packed_b_unchecked(
-                alpha,
-                m,
-                a.as_ptr(),
-                rsa,
-                csa,
-                packed,
-                beta,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -260,8 +247,8 @@ fn gemm_packed_a_common<T, R2, C2, S2, RC, CC, SC>(
     // SAFETY: nalgebra guarantees B/C layouts are valid in-bounds. `c` (a `&mut` borrow) cannot
     // alias B, and the prepacked A lives in its own owned buffer, not in B's or C's storage
     unsafe {
-        match ws {
-            Some(ws) => gemm_packed_a_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_packed_a_unchecked(
                 ws,
                 alpha,
                 packed,
@@ -274,21 +261,8 @@ fn gemm_packed_a_common<T, R2, C2, S2, RC, CC, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_packed_a_unchecked(
-                alpha,
-                packed,
-                n,
-                b.as_ptr(),
-                rsb,
-                csb,
-                beta,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -416,8 +390,8 @@ fn gemm_packed_b_fused_common<T, R1, C1, S1, RC, CC, SC>(
     // bias was checked disjoint from C above. The core `_unchecked` tier itself raises the
     // column-major-ish-C panic
     unsafe {
-        match ws {
-            Some(ws) => gemm_packed_b_fused_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_packed_b_fused_unchecked(
                 ws,
                 alpha,
                 m,
@@ -434,25 +408,8 @@ fn gemm_packed_b_fused_common<T, R1, C1, S1, RC, CC, SC>(
                 has_bias,
                 act,
                 par,
-            ),
-            None => gemm_packed_b_fused_unchecked(
-                alpha,
-                m,
-                a.as_ptr(),
-                rsa,
-                csa,
-                packed,
-                beta,
-                cp,
-                rsc,
-                csc,
-                bias_ptr,
-                bias_dim,
-                has_bias,
-                act,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -580,8 +537,8 @@ fn gemm_packed_a_fused_common<T, R2, C2, S2, RC, CC, SC>(
     // bias was checked disjoint from C above. The core `_unchecked` tier itself raises the
     // row-major-ish-C panic
     unsafe {
-        match ws {
-            Some(ws) => gemm_packed_a_fused_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_packed_a_fused_unchecked(
                 ws,
                 alpha,
                 packed,
@@ -598,24 +555,7 @@ fn gemm_packed_a_fused_common<T, R2, C2, S2, RC, CC, SC>(
                 has_bias,
                 act,
                 par,
-            ),
-            None => gemm_packed_a_fused_unchecked(
-                alpha,
-                packed,
-                n,
-                b.as_ptr(),
-                rsb,
-                csb,
-                beta,
-                cp,
-                rsc,
-                csc,
-                bias_ptr,
-                bias_dim,
-                has_bias,
-                act,
-                par,
-            ),
-        }
+            )
+        })
     }
 }

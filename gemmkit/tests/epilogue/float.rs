@@ -521,6 +521,7 @@ fn fused_unchecked_matches_checked() {
             // B nor the bias, and any present bias slice is the right length for its axis
             unsafe {
                 gemm_fused_unchecked(
+                    &mut gemmkit::Workspace::new(),
                     m,
                     k,
                     n,
@@ -554,12 +555,12 @@ fn fused_unchecked_matches_checked() {
     }
 }
 
-/// `gemm_fused_unchecked_with` takes the same raw lowering as `gemm_fused_unchecked` but drives a
-/// caller-owned `Workspace` instead of the pool; drives it against the checked `gemm_fused_with`
+/// `gemm_fused_unchecked` over a reused caller-owned `Workspace`, where the test above gives it a
+/// fresh one; drives it against the checked `gemm_fused_with`
 /// twin bit-for-bit (per-row bias plus LeakyReLU on a driver shape)
 #[test]
 fn fused_unchecked_with_matches_checked() {
-    use gemmkit::{BiasDim, gemm_fused_unchecked_with, gemm_fused_with};
+    use gemmkit::{BiasDim, gemm_fused_unchecked, gemm_fused_with};
 
     let mut rng = Rng::new(0x0F05_ED13);
     let (m, k, n) = (40usize, 33usize, 24usize);
@@ -594,7 +595,7 @@ fn fused_unchecked_with_matches_checked() {
     // SAFETY: valid in-bounds col-major layouts; C aliases neither A nor B nor the per-row,
     // length-m bias
     unsafe {
-        gemm_fused_unchecked_with(
+        gemm_fused_unchecked(
             &mut ws,
             m,
             k,

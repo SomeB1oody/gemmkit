@@ -51,6 +51,12 @@ pub use gemmkit::ComplexScalar;
 /// generic over [`gemm`], [`dot`], or [`prepack_rhs`] name the bound without depending on
 /// `gemmkit` directly
 pub use gemmkit::GemmScalar;
+#[cfg(all(feature = "complex", feature = "epilogue"))]
+use gemmkit::gemm_cplx_fused_unchecked;
+#[cfg(feature = "complex")]
+use gemmkit::gemm_cplx_unchecked;
+#[cfg(feature = "int8")]
+use gemmkit::gemm_i8_unchecked;
 /// This re-exports gemmkit's heuristic thresholds: the `tuning::set_*` setters, their
 /// getters, and the compiled defaults. A caller need not depend on `gemmkit` directly to
 /// reach them. The knobs are process-global atomics, so reaching them through a separately
@@ -90,27 +96,15 @@ pub use gemmkit::{RequantScale, Requantize};
 pub use gemmkit::{bf16, f16};
 #[cfg(feature = "epilogue")]
 use gemmkit::{
-    gemm_batched_fused_unchecked, gemm_batched_fused_unchecked_with, gemm_fused_unchecked,
-    gemm_fused_unchecked_with, gemm_map_unchecked, gemm_map_unchecked_with,
-    gemm_packed_a_fused_unchecked, gemm_packed_a_fused_unchecked_with,
-    gemm_packed_b_fused_unchecked, gemm_packed_b_fused_unchecked_with,
+    gemm_batched_fused_unchecked, gemm_fused_unchecked, gemm_map_unchecked,
+    gemm_packed_a_fused_unchecked, gemm_packed_b_fused_unchecked,
 };
 use gemmkit::{
-    gemm_batched_unchecked, gemm_batched_unchecked_with, gemm_packed_a_unchecked,
-    gemm_packed_a_unchecked_with, gemm_packed_b_unchecked, gemm_packed_b_unchecked_with,
-    gemm_unchecked, gemm_unchecked_with, prepack_lhs_unchecked, prepack_rhs_unchecked,
+    gemm_batched_unchecked, gemm_packed_a_unchecked, gemm_packed_b_unchecked, gemm_unchecked,
+    prepack_lhs_unchecked, prepack_rhs_unchecked,
 };
-#[cfg(all(feature = "complex", feature = "epilogue"))]
-use gemmkit::{gemm_cplx_fused_unchecked, gemm_cplx_fused_unchecked_with};
-#[cfg(feature = "complex")]
-use gemmkit::{gemm_cplx_unchecked, gemm_cplx_unchecked_with};
 #[cfg(all(feature = "int8", feature = "epilogue"))]
-use gemmkit::{
-    gemm_i8_requant_u8_unchecked, gemm_i8_requant_u8_unchecked_with, gemm_i8_requant_unchecked,
-    gemm_i8_requant_unchecked_with,
-};
-#[cfg(feature = "int8")]
-use gemmkit::{gemm_i8_unchecked, gemm_i8_unchecked_with};
+use gemmkit::{gemm_i8_requant_u8_unchecked, gemm_i8_requant_unchecked};
 use ndarray::{Array2, Array3, ArrayBase, Data, DataMut, Ix2, Ix3};
 
 // Batched ndarray GEMM entries, batch on axis 0 of a 3-D array
@@ -118,6 +112,7 @@ mod batched;
 // Shared dims/strides extraction for the entry modules (bias/requant validation lives in
 // gemmkit's adapter module)
 mod common;
+use common::with_ws;
 // Complex ndarray GEMM entries with optional conjugation
 #[cfg(feature = "complex")]
 mod cplx;

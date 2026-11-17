@@ -92,8 +92,8 @@ fn gemm_common<T, R1, C1, S1, R2, C2, S2, RC, CC, SC>(
     // SAFETY: dims are checked above. nalgebra guarantees the storage's pointer and strides
     // describe a valid in-bounds layout, and `c` (a `&mut` borrow) cannot alias `a` or `b`
     unsafe {
-        match ws {
-            Some(ws) => gemm_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_unchecked(
                 ws,
                 m,
                 k,
@@ -110,25 +110,8 @@ fn gemm_common<T, R1, C1, S1, R2, C2, S2, RC, CC, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_unchecked(
-                m,
-                k,
-                n,
-                alpha,
-                a.as_ptr(),
-                rsa,
-                csa,
-                b.as_ptr(),
-                rsb,
-                csb,
-                beta,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 

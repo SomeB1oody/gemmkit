@@ -99,8 +99,8 @@ fn gemm_packed_b_common<T, S1, SC>(
     // SAFETY: the dims are validated above. ndarray guarantees A/C layouts are in-bounds. `c`
     // (a `&mut` borrow) cannot alias A, and the prepacked B is a separate owned buffer
     unsafe {
-        match ws {
-            Some(ws) => gemm_packed_b_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_packed_b_unchecked(
                 ws,
                 alpha,
                 m,
@@ -113,21 +113,8 @@ fn gemm_packed_b_common<T, S1, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_packed_b_unchecked(
-                alpha,
-                m,
-                a.as_ptr(),
-                rsa,
-                csa,
-                packed,
-                beta,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -226,8 +213,8 @@ fn gemm_packed_a_common<T, S2, SC>(
     // SAFETY: the dims are validated above. ndarray guarantees B/C layouts are in-bounds. `c`
     // (a `&mut` borrow) cannot alias B, and the prepacked A is a separate owned buffer
     unsafe {
-        match ws {
-            Some(ws) => gemm_packed_a_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_packed_a_unchecked(
                 ws,
                 alpha,
                 packed,
@@ -240,21 +227,8 @@ fn gemm_packed_a_common<T, S2, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_packed_a_unchecked(
-                alpha,
-                packed,
-                n,
-                b.as_ptr(),
-                rsb,
-                csb,
-                beta,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -368,8 +342,8 @@ fn gemm_packed_b_fused_common<T, S1, SC>(
     // bias was validated disjoint from C above. The `_unchecked` tier below raises the
     // column-major-ish-C panic if C is not column-major-ish
     unsafe {
-        match ws {
-            Some(ws) => gemm_packed_b_fused_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_packed_b_fused_unchecked(
                 ws,
                 alpha,
                 m,
@@ -386,25 +360,8 @@ fn gemm_packed_b_fused_common<T, S1, SC>(
                 has_bias,
                 act,
                 par,
-            ),
-            None => gemm_packed_b_fused_unchecked(
-                alpha,
-                m,
-                a.as_ptr(),
-                rsa,
-                csa,
-                packed,
-                beta,
-                cp,
-                rsc,
-                csc,
-                bias_ptr,
-                bias_dim,
-                has_bias,
-                act,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -519,8 +476,8 @@ fn gemm_packed_a_fused_common<T, S2, SC>(
     // bias was validated disjoint from C above. The `_unchecked` tier below raises the
     // row-major-ish-C panic if C is not row-major-ish
     unsafe {
-        match ws {
-            Some(ws) => gemm_packed_a_fused_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_packed_a_fused_unchecked(
                 ws,
                 alpha,
                 packed,
@@ -537,24 +494,7 @@ fn gemm_packed_a_fused_common<T, S2, SC>(
                 has_bias,
                 act,
                 par,
-            ),
-            None => gemm_packed_a_fused_unchecked(
-                alpha,
-                packed,
-                n,
-                b.as_ptr(),
-                rsb,
-                csb,
-                beta,
-                cp,
-                rsc,
-                csc,
-                bias_ptr,
-                bias_dim,
-                has_bias,
-                act,
-                par,
-            ),
-        }
+            )
+        })
     }
 }

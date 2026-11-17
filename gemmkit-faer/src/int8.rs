@@ -70,14 +70,11 @@ fn gemm_i8_common(
     // a `MatMut<i32>` exclusive borrow, so it cannot alias `a` or `b` (`MatRef<i8>`). The
     // element types differ, so the 2 views address distinct storage
     unsafe {
-        match ws {
-            Some(ws) => gemm_i8_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_i8_unchecked(
                 ws, m, k, n, alpha, ap, rsa, csa, bp, rsb, csb, beta, cp, rsc, csc, par,
-            ),
-            None => gemm_i8_unchecked(
-                m, k, n, alpha, ap, rsa, csa, bp, rsb, csb, beta, cp, rsc, csc, par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -173,8 +170,8 @@ fn gemm_i8_requant_common(
     // validated disjoint from `C` above. A reversed stride forwards straight through, exactly
     // as the plain entry does
     unsafe {
-        match ws {
-            Some(ws) => gemm_i8_requant_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_i8_requant_unchecked(
                 ws,
                 m,
                 k,
@@ -195,29 +192,8 @@ fn gemm_i8_requant_common(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_i8_requant_unchecked(
-                m,
-                k,
-                n,
-                ap,
-                rsa,
-                csa,
-                bp,
-                rsb,
-                csb,
-                scale,
-                row_scales,
-                has_row_scales,
-                req.zero_point,
-                bias_ptr,
-                has_bias,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -296,8 +272,8 @@ fn gemm_i8_requant_u8_common(
     // validated disjoint from `C` above. A reversed stride forwards straight through, exactly
     // as the plain entry does
     unsafe {
-        match ws {
-            Some(ws) => gemm_i8_requant_u8_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_i8_requant_u8_unchecked(
                 ws,
                 m,
                 k,
@@ -318,28 +294,7 @@ fn gemm_i8_requant_u8_common(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_i8_requant_u8_unchecked(
-                m,
-                k,
-                n,
-                ap,
-                rsa,
-                csa,
-                bp,
-                rsb,
-                csb,
-                scale,
-                row_scales,
-                has_row_scales,
-                req.zero_point,
-                bias_ptr,
-                has_bias,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }

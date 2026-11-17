@@ -97,8 +97,8 @@ fn gemm_batched_common<T, S1, S2, SC>(
     // borrow) cannot alias `a`/`b`, and its batch elements are pairwise-disjoint axis-0 slices of
     // 1 real array
     unsafe {
-        match ws {
-            Some(ws) => gemm_batched_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_batched_unchecked(
                 ws,
                 batch,
                 m,
@@ -119,29 +119,8 @@ fn gemm_batched_common<T, S1, S2, SC>(
                 cs2,
                 cs0,
                 par,
-            ),
-            None => gemm_batched_unchecked(
-                batch,
-                m,
-                k,
-                n,
-                alpha,
-                a.as_ptr(),
-                as1,
-                as2,
-                as0,
-                b.as_ptr(),
-                bs1,
-                bs2,
-                bs0,
-                beta,
-                cp,
-                cs1,
-                cs2,
-                cs0,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -269,8 +248,8 @@ fn gemm_batched_fused_common<T, S1, S2, SC>(
     // in-bounds, and `c` (a `&mut` borrow) cannot alias `a`/`b`, and its batch elements are
     // pairwise-disjoint axis-0 slices. The shared bias was validated disjoint from C above
     unsafe {
-        match ws {
-            Some(ws) => gemm_batched_fused_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_batched_fused_unchecked(
                 ws,
                 batch,
                 m,
@@ -295,32 +274,7 @@ fn gemm_batched_fused_common<T, S1, S2, SC>(
                 has_bias,
                 act,
                 par,
-            ),
-            None => gemm_batched_fused_unchecked(
-                batch,
-                m,
-                k,
-                n,
-                alpha,
-                a.as_ptr(),
-                as1,
-                as2,
-                as0,
-                b.as_ptr(),
-                bs1,
-                bs2,
-                bs0,
-                beta,
-                cp,
-                cs1,
-                cs2,
-                cs0,
-                bias_ptr,
-                bias_dim,
-                has_bias,
-                act,
-                par,
-            ),
-        }
+            )
+        })
     }
 }

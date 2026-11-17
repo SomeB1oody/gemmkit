@@ -26,6 +26,25 @@ once, with per-crate subsections where a change is crate-specific.
   kernel family could only call `driver::run` directly, and could not reach the
   `gemm` dispatch, the special paths, or the prepacked and batched entries. The
   modules stay reachable for the test suites
+- **Breaking:** each raw entry now has 1 form. The pooled `X_unchecked` entries are
+  removed, and each `X_unchecked_with` is renamed to `X_unchecked`. So a raw entry
+  always takes a `&mut Workspace` as its 1st argument, and every family has the same
+  3 forms: `X`, `X_with`, and `X_unchecked`. This removes 15 functions.
+  `gemm_batched_ptr_unchecked` takes a workspace too
+- **Breaking:** `GemmProblem` and the internal dispatch task are now 1 type, so the
+  pointer-array batch no longer copies each problem field by field
+
+#### Added
+
+- `Workspace::with_thread_local`, which lends the thread-local pooled workspace that
+  the checked entries use. Pass it to a raw entry to get the old pooled behavior
+
+### gemmkit-ndarray, gemmkit-nalgebra, gemmkit-faer
+
+#### Changed
+
+- Each `X` / `X_with` entry pair now shares 1 call into the raw engine, instead of a
+  2-arm `match` over 2 raw functions. No public signature changes
 
 ## [0.1.2] - 2026-07-29
 

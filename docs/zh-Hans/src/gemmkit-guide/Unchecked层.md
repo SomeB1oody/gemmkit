@@ -12,23 +12,23 @@
 
 ## 目录清单
 
-每个安全入口都有一个裸孪生，命名方式是加后缀 `_unchecked`，多数还提供一个接收调用者自有工作区的 `_with` 形式（见下一节）。按家族划分，完整的裸接口如下：
+每个安全入口都只有一个裸孪生，命名方式是加后缀 `_unchecked`。需要打包暂存区的裸入口，把调用者自有的工作区作为第一个参数（见下一节）。按家族划分，完整的裸接口如下：
 
 | 家族 | 裸入口 | Feature |
 | --- | --- | --- |
-| 普通 GEMM | `gemm_unchecked`、`gemm_unchecked_with` | 核心（`f32`/`f64`，`half` 下另加 `f16`/`bf16`） |
-| 复数 | `gemm_cplx_unchecked`、`gemm_cplx_unchecked_with` | `complex` |
-| 整数 | `gemm_i8_unchecked`、`gemm_i8_unchecked_with` | `int8` |
-| 融合偏置/激活 | `gemm_fused_unchecked`、`gemm_fused_unchecked_with` | `epilogue` |
-| Map（逐元素闭包） | `gemm_map_unchecked`、`gemm_map_unchecked_with` | `epilogue` |
-| 复数融合 | `gemm_cplx_fused_unchecked`、`gemm_cplx_fused_unchecked_with` | `complex` + `epilogue` |
-| 重量化 | `gemm_i8_requant_unchecked`、`gemm_i8_requant_u8_unchecked`（及 `_with`） | `int8` + `epilogue` |
-| 跨步批量 | `gemm_batched_unchecked`、`gemm_batched_unchecked_with` | 核心 |
+| 普通 GEMM | `gemm_unchecked` | 核心（`f32`/`f64`，`half` 下另加 `f16`/`bf16`） |
+| 复数 | `gemm_cplx_unchecked` | `complex` |
+| 整数 | `gemm_i8_unchecked` | `int8` |
+| 融合偏置/激活 | `gemm_fused_unchecked` | `epilogue` |
+| Map（逐元素闭包） | `gemm_map_unchecked` | `epilogue` |
+| 复数融合 | `gemm_cplx_fused_unchecked` | `complex` + `epilogue` |
+| 重量化 | `gemm_i8_requant_unchecked`、`gemm_i8_requant_u8_unchecked` | `int8` + `epilogue` |
+| 跨步批量 | `gemm_batched_unchecked` | 核心 |
 | 指针数组批量 | `gemm_batched_ptr_unchecked` | 核心 |
-| 批量融合 | `gemm_batched_fused_unchecked`、`gemm_batched_fused_unchecked_with` | `epilogue` |
+| 批量融合 | `gemm_batched_fused_unchecked` | `epilogue` |
 | 预打包 | `prepack_rhs_unchecked`、`prepack_lhs_unchecked`、`prepack_rhs_i8_unchecked` | 核心 / `int8` |
-| 消费预打包 | `gemm_packed_a_unchecked`、`gemm_packed_b_unchecked`（及 `_with`、`_fused_`） | 核心 / `epilogue` |
-| 消费预打包（i8） | `gemm_i8_packed_b_unchecked`（及 `_with`） | `int8` |
+| 消费预打包 | `gemm_packed_a_unchecked`、`gemm_packed_b_unchecked`（及 `_fused_`） | 核心 / `epilogue` |
+| 消费预打包（i8） | `gemm_i8_packed_b_unchecked` | `int8` |
 
 指针数组批量形式值得单拎出来说。`gemm_batched_ptr_unchecked` 接收一个 `GemmProblem<T>` 的切片，每个元素都有自己的形状、自己的指针。于是一个批次既能混合不同尺寸，也能把操作数散落在内存任意处。它没有同样形状的安全对应物。表达“一组相互独立的裸问题”正是裸层的用途所在。nalgebra 和 faer 适配器就把它们的批量 GEMM 搭建在它之上。
 
@@ -44,7 +44,7 @@
 
 ## 复用工作区
 
-每个裸入口有两种分配风格。普通形式 `gemm_unchecked` 借用线程本地打包池。它每线程至多分配一次。`_with` 形式 `gemm_unchecked_with` 则改为接收一个你自有的 `&mut Workspace`：
+裸入口没有借用线程池的形式，它总是把一个 `&mut Workspace` 作为第一个参数。最简单的做法是传入一个你自有的工作区：
 
 ```rust
 use gemmkit::{Workspace, Parallelism};
@@ -54,23 +54,25 @@ let mut ws = Workspace::new();
 for _ in 0..iters {
     // SAFETY: pointers/strides valid, c uniquely addressed, c disjoint from a/b
     unsafe {
-        gemmkit::gemm_unchecked_with(
+        gemmkit::gemm_unchecked(
             &mut ws, m, k, n,
             1.0_f32, a, rsa, csa, b, rsb, csb, 0.0_f32, c, rsc, csc,
             Parallelism::Serial,
         );
-    }
+    });
 }
 ```
 
 工作区会长到能容纳它服务过的最大问题。此后它复用那块分配，所以一个 GEMM 热循环能达到零稳态分配。这正是 `no_std` 构建赖以复用的机制，因为它们没有线程本地池。在 `std` 下，对于想把分配挪出热路径的实时或延迟敏感循环，它同样好用。
+
+如果你不想自己持有工作区，`Workspace::with_thread_local` 会把安全入口 `gemm` 所用的线程本地池借给你。它每线程至多分配一次。没有 `std` 时不存在这个池，它每次调用都交出一个全新的工作区。下面的完整示例用的就是它。
 
 ## 一个完整示例：自定义 tile 类型
 
 假设你的代码已经带着自己的稠密行主序矩阵，你想把两个相乘，而不必先拷进一个 `MatRef`：
 
 ```rust
-use gemmkit::{gemm_unchecked, Parallelism};
+use gemmkit::{gemm_unchecked, Parallelism, Workspace};
 
 // a dense row-major matrix the caller already owns
 struct Tile {
@@ -88,8 +90,9 @@ fn matmul(a: &Tile, b: &Tile, c: &mut Tile) {
     // SAFETY: shapes checked above; each tile owns a dense rows*cols buffer, so
     // every addressed element is in bounds; c is a distinct &mut, so it cannot
     // alias a or b, and a dense layout addresses each (i, j) once
-    unsafe {
+    Workspace::with_thread_local(|ws| unsafe {
         gemm_unchecked(
+            ws,
             a.rows, a.cols, b.cols,
             1.0_f32,
             a.data.as_ptr(), a.cols as isize, 1,
@@ -98,7 +101,7 @@ fn matmul(a: &Tile, b: &Tile, c: &mut Tile) {
             c.data.as_mut_ptr(), c.cols as isize, 1,
             Parallelism::Serial,
         );
-    }
+    });
 }
 ```
 

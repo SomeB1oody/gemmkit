@@ -81,8 +81,8 @@ pub fn gemm_map_with<T: MapScalar>(
     // SAFETY: validated above, shapes agree, every stride is in bounds, C addresses each (i,j)
     // uniquely and does not alias A/B. The closure borrow outlives the whole `execute_map` frame
     unsafe {
-        map_unchecked_impl(
-            Some(ws),
+        gemm_map_unchecked(
+            ws,
             a.rows,
             a.cols,
             b.cols,
@@ -104,8 +104,8 @@ pub fn gemm_map_with<T: MapScalar>(
 }
 
 /// `C[r, c] <- f(alpha*A*B + beta*C, r, c)` over raw pointers and `isize` element strides,
-/// with no bounds, alias, or shape checks. `(r, c)` is the user-frame coordinate of `C`. Uses
-/// the thread-local workspace pool
+/// with no bounds, alias, or shape checks. `(r, c)` is the user-frame coordinate of `C`. Packs
+/// through the caller-owned [`Workspace`] `ws`
 ///
 /// # Safety
 /// As [`gemm_unchecked`]: `a`/`b` valid for reads and `c` valid for read+write over every
@@ -114,92 +114,7 @@ pub fn gemm_map_with<T: MapScalar>(
 #[cfg(feature = "epilogue")]
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn gemm_map_unchecked<T: MapScalar>(
-    m: usize,
-    k: usize,
-    n: usize,
-    alpha: T,
-    a: *const T,
-    rsa: isize,
-    csa: isize,
-    b: *const T,
-    rsb: isize,
-    csb: isize,
-    beta: T,
-    c: *mut T,
-    rsc: isize,
-    csc: isize,
-    f: &(dyn Fn(T, usize, usize) -> T + Sync),
-    par: Parallelism,
-) {
-    // SAFETY: preconditions forwarded to the caller (see # Safety)
-    unsafe {
-        map_unchecked_impl(
-            None, m, k, n, alpha, a, rsa, csa, b, rsb, csb, beta, c, rsc, csc, f, par,
-        );
-    }
-}
-
-/// Like [`gemm_map_unchecked`] but reuses a caller-owned [`Workspace`] instead of the
-/// thread-local pool
-///
-/// # Safety
-/// See [`gemm_map_unchecked`]
-#[cfg(feature = "epilogue")]
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn gemm_map_unchecked_with<T: MapScalar>(
     ws: &mut Workspace,
-    m: usize,
-    k: usize,
-    n: usize,
-    alpha: T,
-    a: *const T,
-    rsa: isize,
-    csa: isize,
-    b: *const T,
-    rsb: isize,
-    csb: isize,
-    beta: T,
-    c: *mut T,
-    rsc: isize,
-    csc: isize,
-    f: &(dyn Fn(T, usize, usize) -> T + Sync),
-    par: Parallelism,
-) {
-    // SAFETY: preconditions forwarded to the caller (see # Safety)
-    unsafe {
-        map_unchecked_impl(
-            Some(ws),
-            m,
-            k,
-            n,
-            alpha,
-            a,
-            rsa,
-            csa,
-            b,
-            rsb,
-            csb,
-            beta,
-            c,
-            rsc,
-            csc,
-            f,
-            par,
-        );
-    }
-}
-
-/// Lowering shared by every unchecked map entry: build the [`Task`] and the [`MapEpi`] (in the
-/// user frame, so `swapped` starts `false`), then dispatch through a caller-owned [`Workspace`]
-/// (`ws = Some`) or the thread-local pool (`ws = None`)
-///
-/// # Safety
-/// As [`gemm_map_unchecked`]: `a`/`b` valid for reads and `c` valid for read+write over the
-/// shape/strides, and `c` not aliasing `a`/`b`
-#[cfg(feature = "epilogue")]
-#[allow(clippy::too_many_arguments)]
-unsafe fn map_unchecked_impl<T: MapScalar>(
-    ws: Option<&mut Workspace>,
     m: usize,
     k: usize,
     n: usize,
@@ -236,10 +151,5 @@ unsafe fn map_unchecked_impl<T: MapScalar>(
     // Starts in the user frame. The dispatch layer flips `swapped` if it orients C
     let epi = MapEpi { f, swapped: false };
     // SAFETY: preconditions forwarded to the caller (see # Safety)
-    unsafe {
-        match ws {
-            Some(ws) => dispatch::execute_map(task, epi, par, ws),
-            None => workspace::with_thread_pool(|ws| dispatch::execute_map(task, epi, par, ws)),
-        }
-    }
+    unsafe { dispatch::execute_map(task, epi, par, ws) }
 }

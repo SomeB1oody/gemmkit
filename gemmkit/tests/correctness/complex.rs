@@ -246,6 +246,7 @@ fn cplx_unchecked_negative_strides() {
         // A: base at the last physical row, row stride -1, col stride m (col-major); B/C col-major
         unsafe {
             gemmkit::gemm_cplx_unchecked(
+                &mut gemmkit::Workspace::new(),
                 m,
                 k,
                 n,

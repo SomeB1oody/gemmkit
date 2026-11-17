@@ -133,12 +133,12 @@ fn i8_small_mn_matches_reference() {
     }
 }
 
-/// `gemm_i8_unchecked_with` (raw pointers, no bounds/alias checks, reusing a caller-owned
+/// `gemm_i8_unchecked` (raw pointers, no bounds/alias checks, reusing a caller-owned
 /// `Workspace`) must produce the same output as the checked `gemm_i8`
 #[cfg(feature = "int8")]
 #[test]
 fn i8_unchecked_with_matches_gemm_i8() {
-    use gemmkit::{Workspace, gemm_i8_unchecked_with};
+    use gemmkit::{Workspace, gemm_i8_unchecked};
     let mut ws = Workspace::new();
     for (m, k, n) in [(3usize, 4, 5), (32, 32, 32), (65, 64, 64)] {
         for &(alpha, beta) in &[(1i32, 0i32), (3, -2)] {
@@ -162,7 +162,7 @@ fn i8_unchecked_with_matches_gemm_i8() {
             // stride/extent implied by (rsa,csa)/(rsb,csb)/(rsc,csc) stays in bounds and C
             // aliases neither operand
             unsafe {
-                gemm_i8_unchecked_with(
+                gemm_i8_unchecked(
                     &mut ws,
                     m,
                     k,
@@ -183,7 +183,7 @@ fn i8_unchecked_with_matches_gemm_i8() {
             }
             assert_eq!(
                 c, cref,
-                "i8_unchecked_with mismatch {m}x{k}x{n} alpha={alpha} beta={beta}"
+                "i8_unchecked mismatch {m}x{k}x{n} alpha={alpha} beta={beta}"
             );
         }
     }
@@ -286,6 +286,7 @@ fn i8_negative_strides_unchecked() {
     unsafe {
         let a_last = a.as_ptr().add((m - 1) * k);
         gemmkit::gemm_i8_unchecked(
+            &mut gemmkit::Workspace::new(),
             m,
             k,
             n,

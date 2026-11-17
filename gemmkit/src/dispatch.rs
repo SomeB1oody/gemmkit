@@ -92,10 +92,14 @@ use crate::tuning;
 use crate::workspace::Workspace;
 
 /// A fully described GEMM problem, `C <- alpha*A*B + beta*C`, as raw pointers and per-axis
-/// `isize` element strides. The homogeneous-type dispatch boundary: A, B, and C all share
-/// element type `T` (the accumulator, per [`GemmScalar`], may still differ)
+/// `isize` element strides. A, B, and C all share element type `T`
+///
+/// It is one entry of the pointer-array batched API ([`crate::gemm_batched_ptr_unchecked`]),
+/// where each entry can have its own shape and live anywhere in memory. The strided
+/// [`crate::gemm_batched`] instead shares one shape and steps every operand by a fixed batch
+/// stride
 #[derive(Copy, Clone)]
-pub struct Task<T> {
+pub struct GemmProblem<T> {
     /// Row count of A and C
     pub m: usize,
     /// Contraction length: column count of A, row count of B
@@ -126,65 +130,8 @@ pub struct Task<T> {
     pub csc: isize,
 }
 
-/// One problem for the pointer-array batched API ([`crate::gemm_batched_ptr_unchecked`]): the
-/// same `C <- alpha*A*B + beta*C` as `Task`, as raw pointers and `isize` element strides. Each
-/// batch entry can have its own shape and live anywhere in memory. The strided
-/// [`crate::gemm_batched`] instead shares one shape and steps every operand by a fixed batch
-/// stride
-#[derive(Copy, Clone)]
-pub struct GemmProblem<T> {
-    /// Row count of A and C
-    pub m: usize,
-    /// Contraction length: column count of A, row count of B
-    pub k: usize,
-    /// Column count of B and C
-    pub n: usize,
-    /// Scale applied to the A*B product
-    pub alpha: T,
-    /// LHS base pointer
-    pub a: *const T,
-    /// LHS row stride
-    pub rsa: isize,
-    /// LHS column stride
-    pub csa: isize,
-    /// RHS base pointer
-    pub b: *const T,
-    /// RHS row stride
-    pub rsb: isize,
-    /// RHS column stride
-    pub csb: isize,
-    /// Scale applied to the incoming C before adding alpha*A*B
-    pub beta: T,
-    /// Output base pointer
-    pub c: *mut T,
-    /// Output row stride
-    pub rsc: isize,
-    /// Output column stride
-    pub csc: isize,
-}
-
-impl<T: Copy> GemmProblem<T> {
-    /// Copy the fields into the internal [`Task`] the dispatch layer consumes, with no allocation
-    #[inline]
-    pub(crate) fn task(&self) -> Task<T> {
-        Task {
-            m: self.m,
-            k: self.k,
-            n: self.n,
-            alpha: self.alpha,
-            a: self.a,
-            rsa: self.rsa,
-            csa: self.csa,
-            b: self.b,
-            rsb: self.rsb,
-            csb: self.csb,
-            beta: self.beta,
-            c: self.c,
-            rsc: self.rsc,
-            csc: self.csc,
-        }
-    }
-}
+/// The internal name for a [`GemmProblem`]. The dispatch layer calls one problem a task
+pub type Task<T> = GemmProblem<T>;
 
 /// A GEMM whose RHS is already packed into micropanels: `C <- alpha*A*(prepacked B) + beta*C`.
 /// It carries the blocking geometry the buffer was packed for (`nr`, `kc`, `nc`). The consuming

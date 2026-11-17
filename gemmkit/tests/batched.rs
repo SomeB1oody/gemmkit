@@ -119,6 +119,7 @@ fn batched_unchecked_matches_gemm_loop() {
         // neither A nor B (distinct Vecs)
         unsafe {
             gemm_batched_unchecked(
+                &mut gemmkit::Workspace::new(),
                 batch,
                 m,
                 k,
@@ -610,7 +611,7 @@ fn batched_ptr_unchecked_matches_loop() {
             .collect();
         // SAFETY: each element's pointers are valid for its own shape; the C buffers are distinct
         // Vecs, so they are pairwise disjoint and alias neither A nor B
-        unsafe { gemm_batched_ptr_unchecked(&problems, par) };
+        unsafe { gemm_batched_ptr_unchecked(&mut gemmkit::Workspace::new(), &problems, par) };
         for (ci, cref) in c.iter().zip(&refs) {
             assert_eq!(
                 ci, cref,

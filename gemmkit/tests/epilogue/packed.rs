@@ -650,6 +650,7 @@ fn packed_b_fused_unchecked_matches_checked() {
     // has 1 entry per output column as BiasDim::PerCol requires
     unsafe {
         gemm_packed_b_fused_unchecked(
+            &mut gemmkit::Workspace::new(),
             alpha,
             m,
             a.as_ptr(),
@@ -708,6 +709,7 @@ fn packed_a_fused_unchecked_matches_checked() {
     // packed-A row (the user frame; the entry flips the axis internally before dispatch)
     unsafe {
         gemm_packed_a_fused_unchecked(
+            &mut gemmkit::Workspace::new(),
             alpha,
             &packed,
             n,

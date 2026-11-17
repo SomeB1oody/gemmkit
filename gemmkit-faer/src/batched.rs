@@ -104,6 +104,6 @@ pub fn gemm_batched<T: GemmScalar>(
     // storage cannot coexist, so none of them aliases any A/B input. This is exactly the
     // disjointness `gemm_batched_ptr_unchecked` requires
     unsafe {
-        gemm_batched_ptr_unchecked(&problems, par);
+        Workspace::with_thread_local(|ws| gemm_batched_ptr_unchecked(ws, &problems, par));
     }
 }

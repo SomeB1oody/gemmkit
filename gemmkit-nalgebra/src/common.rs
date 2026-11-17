@@ -30,3 +30,12 @@ pub(crate) fn dims_strides<T, R: Dim, C: Dim, S: RawStorage<T, R, C>>(
 pub(crate) fn filled_dmatrix<T: Copy>(m: usize, n: usize, zero: T) -> DMatrix<T> {
     DMatrix::from_data(VecStorage::new(Dyn(m), Dyn(n), vec![zero; m * n]))
 }
+
+/// Run `f` against the caller-owned workspace when one is given, and against this thread's
+/// pooled workspace otherwise. Every `X` / `X_with` entry pair shares one body through this
+pub(crate) fn with_ws<R>(ws: Option<&mut Workspace>, f: impl FnOnce(&mut Workspace) -> R) -> R {
+    match ws {
+        Some(ws) => f(ws),
+        None => Workspace::with_thread_local(f),
+    }
+}

@@ -102,8 +102,8 @@ fn gemm_i8_common<R1, C1, S1, R2, C2, S2, RC, CC, SC>(
     // SAFETY: dims are checked above. nalgebra guarantees valid in-bounds layouts. `c` (`&mut
     // i32`) cannot alias `a` or `b` (`&i8`), because distinct element types cannot share storage
     unsafe {
-        match ws {
-            Some(ws) => gemm_i8_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_i8_unchecked(
                 ws,
                 m,
                 k,
@@ -120,25 +120,8 @@ fn gemm_i8_common<R1, C1, S1, R2, C2, S2, RC, CC, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_i8_unchecked(
-                m,
-                k,
-                n,
-                alpha,
-                a.as_ptr(),
-                rsa,
-                csa,
-                b.as_ptr(),
-                rsb,
-                csb,
-                beta,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -271,8 +254,8 @@ fn gemm_i8_requant_common<R1, C1, S1, R2, C2, S2, RC, CC, SC>(
     // SAFETY: dims are checked above. nalgebra guarantees valid in-bounds layouts. `c` (`&mut
     // i8`) cannot alias `a` or `b`, and the bias was checked disjoint from C above
     unsafe {
-        match ws {
-            Some(ws) => gemm_i8_requant_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_i8_requant_unchecked(
                 ws,
                 m,
                 k,
@@ -293,29 +276,8 @@ fn gemm_i8_requant_common<R1, C1, S1, R2, C2, S2, RC, CC, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_i8_requant_unchecked(
-                m,
-                k,
-                n,
-                a.as_ptr(),
-                rsa,
-                csa,
-                b.as_ptr(),
-                rsb,
-                csb,
-                scale,
-                row_scales,
-                has_row_scales,
-                req.zero_point,
-                bias_ptr,
-                has_bias,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }
 
@@ -423,8 +385,8 @@ fn gemm_i8_requant_u8_common<R1, C1, S1, R2, C2, S2, RC, CC, SC>(
     // SAFETY: dims are checked above. nalgebra guarantees valid in-bounds layouts. `c` (`&mut
     // u8`) cannot alias `a` or `b`, and the bias was checked disjoint from C above
     unsafe {
-        match ws {
-            Some(ws) => gemm_i8_requant_u8_unchecked_with(
+        with_ws(ws, |ws| {
+            gemm_i8_requant_u8_unchecked(
                 ws,
                 m,
                 k,
@@ -445,28 +407,7 @@ fn gemm_i8_requant_u8_common<R1, C1, S1, R2, C2, S2, RC, CC, SC>(
                 rsc,
                 csc,
                 par,
-            ),
-            None => gemm_i8_requant_u8_unchecked(
-                m,
-                k,
-                n,
-                a.as_ptr(),
-                rsa,
-                csa,
-                b.as_ptr(),
-                rsb,
-                csb,
-                scale,
-                row_scales,
-                has_row_scales,
-                req.zero_point,
-                bias_ptr,
-                has_bias,
-                cp,
-                rsc,
-                csc,
-                par,
-            ),
-        }
+            )
+        })
     }
 }

@@ -441,6 +441,7 @@ fn map_unchecked_matches_checked() {
             // SAFETY: valid in-bounds col-major views; C aliases neither A nor B
             unsafe {
                 gemm_map_unchecked(
+                    &mut gemmkit::Workspace::new(),
                     m,
                     k,
                     n,

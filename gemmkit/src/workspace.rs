@@ -69,6 +69,17 @@ impl Workspace {
         }
     }
 
+    /// Run `f` against this thread's pooled workspace, the one the checked entries without a
+    /// `_with` suffix use
+    ///
+    /// Every raw `*_unchecked` entry takes its workspace as an argument. Use this to give one
+    /// the pooled buffer, with no heap allocation after the first sufficiently large call. If
+    /// the pool is already borrowed further up the stack, `f` gets a one-off workspace instead.
+    /// Without `std` there is no pool, and `f` always gets a fresh workspace
+    pub fn with_thread_local<R>(f: impl FnOnce(&mut Workspace) -> R) -> R {
+        with_thread_pool(f)
+    }
+
     /// Create a workspace pre-sized to `bytes`, so the first real packing call does not
     /// pay an allocation
     ///
