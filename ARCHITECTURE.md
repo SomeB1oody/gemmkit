@@ -647,6 +647,12 @@ to the default instead of panicking.
 
 The knobs cover the serial/parallel gate, pack gates and strides,
 special-path thresholds, scheduler grains, and blocking caps.
+Only 9 knobs are a stable, documented API: `PARALLEL_THRESHOLD`,
+`PAR_MNK_PER_WORKER`, `POOL_CLASSES`, `GEMV_THRESHOLD`, `GEMV_THREAD_CAP`,
+`SMALL_K_THRESHOLD`, `SMALL_MN_DIM`, `KC`, and `WASM_THREADS`. The others are
+calibrated crossovers inside one heuristic. They are `#[doc(hidden)]` and
+tuner-facing: they stay functional for `gemmkit-tune` and the tests, but a
+release can change or remove one without a semver-major bump.
 `tuning::knob_env_names` enumerates the full set of `GEMMKIT_*` names once,
 as a `#[doc(hidden)]`, zero-cost, `no_std` registry. The out-of-crate knob
 consumers (the `gemmkit-tune` sweep table, `tests/props_knobs.rs`, the

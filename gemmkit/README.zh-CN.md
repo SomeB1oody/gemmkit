@@ -98,8 +98,8 @@ gemmkit 始终构建实数 f32 与 f64 路径。其余类型族由上面的 carg
 每一个启发式阈值都按以下顺序解析：先是每次调用传入的参数，其次是编程式
 setter，再次是 `GEMMKIT_*` 环境变量，最后是编译期默认值。
 [gemmkit-tune](https://crates.io/crates/gemmkit-tune) 程序会在目标机器上扫描这些
-旋钮。它会输出一份可直接 source 的环境变量配置。各个旋钮的说明参见
-[docs.rs](https://docs.rs/gemmkit)。
+旋钮。它会输出一份可直接 source 的环境变量配置。稳定旋钮的说明参见
+[docs.rs](https://docs.rs/gemmkit)。其余旋钮是调优器专用的，可能随版本变化。
 
 ## 文档
 

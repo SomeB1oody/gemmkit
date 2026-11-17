@@ -109,8 +109,9 @@ Every heuristic threshold resolves in this order: a per-call argument, then a
 programmatic setter, then a `GEMMKIT_*` environment variable, then a
 compile-time default. The [gemmkit-tune](https://crates.io/crates/gemmkit-tune)
 binary sweeps these knobs on the target machine. It emits a ready-to-source
-environment profile. Each knob is documented on
-[docs.rs](https://docs.rs/gemmkit).
+environment profile. The stable knobs are documented on
+[docs.rs](https://docs.rs/gemmkit). The others are tuner-facing and can change
+between releases.
 
 ## Documentation
 

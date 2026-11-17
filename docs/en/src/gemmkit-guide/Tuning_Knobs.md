@@ -45,6 +45,19 @@ from. 2 knobs are feature- or target-gated and only exist when compiled in. Ever
 getter has a matching `set_*`. The env var name is the getter's name, upper-cased,
 with the `GEMMKIT_` prefix.
 
+### Stable and tuner-facing knobs
+
+Only 9 knobs are a stable API, documented on docs.rs and covered by semver:
+`PARALLEL_THRESHOLD`, `PAR_MNK_PER_WORKER`, `POOL_CLASSES`, `GEMV_THRESHOLD`,
+`GEMV_THREAD_CAP`, `SMALL_K_THRESHOLD`, `SMALL_MN_DIM`, `KC`, and `WASM_THREADS`. Each
+one states a policy you can reasonably set by hand.
+
+Every other knob in the tables below is tuner-facing. It is a calibrated crossover
+inside one heuristic, and its setter, getter, and default constant are
+`#[doc(hidden)]`. It still works, and a gemmkit-tune profile still applies to it. A
+release can rename, re-scale, or remove it without a semver-major bump, so
+regenerate a profile after you upgrade gemmkit instead of keeping an old one.
+
 ### Serial / parallel gate
 
 | Env var | Setter | Default | Controls |

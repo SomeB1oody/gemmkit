@@ -12,6 +12,18 @@
 //! crossover differs by architecture carries a `#[cfg(target_arch = "aarch64")]`-split default,
 //! calibrated separately on each machine
 //!
+//! ## Stable and tuner-facing knobs
+//!
+//! The documented items in this module are the stable knobs. Each one states a policy that an
+//! application can reasonably set by hand: the serial/parallel gate, the auto worker-count
+//! scale, the private pool tiers, the special-path gates, the gemv thread cap, the depth block,
+//! and the wasm thread count
+//!
+//! Every other knob is a calibrated crossover inside one heuristic. Those knobs are
+//! `#[doc(hidden)]`. They stay functional, because the `gemmkit-tune` sweep and the test suites
+//! drive them, and a `GEMMKIT_*` profile still applies to them. They are not a stable API. A
+//! release can rename, re-scale, or remove one of them without a semver-major bump
+//!
 //! ## Setter vs env precedence
 //!
 //! `GEMMKIT_*` is the deployment layer. Source a profile emitted by the `gemmkit-tune`
@@ -115,6 +127,7 @@ static PARALLEL_THRESHOLD: Threshold =
 // against reuse benefit
 /// Compiled default for [`rhs_pack_threshold`]: overridden by `GEMMKIT_RHS_PACK_THRESHOLD` or
 /// [`set_rhs_pack_threshold`]
+#[doc(hidden)]
 pub const RHS_PACK_THRESHOLD_DEFAULT: usize = 2048;
 static RHS_PACK_THRESHOLD: Threshold =
     Threshold::new("GEMMKIT_RHS_PACK_THRESHOLD", RHS_PACK_THRESHOLD_DEFAULT);
@@ -131,9 +144,11 @@ static RHS_PACK_THRESHOLD: Threshold =
 /// [`set_lhs_pack_threshold`]. Public so the `gemmkit-tune` calibration tool can read this
 /// arch-split value as its baseline instead of hard-coding a copy that could drift
 #[cfg(target_arch = "aarch64")]
+#[doc(hidden)]
 pub const LHS_PACK_THRESHOLD_DEFAULT: usize = 256;
 /// The non-aarch64 default. See the aarch64 doc above for what this knob controls
 #[cfg(not(target_arch = "aarch64"))]
+#[doc(hidden)]
 pub const LHS_PACK_THRESHOLD_DEFAULT: usize = 1024;
 static LHS_PACK_THRESHOLD: Threshold =
     Threshold::new("GEMMKIT_LHS_PACK_THRESHOLD", LHS_PACK_THRESHOLD_DEFAULT);
@@ -145,6 +160,7 @@ static LHS_PACK_THRESHOLD: Threshold =
 // Packing into a contiguous panel then wins independent of reuse
 /// Compiled default for [`lhs_pack_stride`]: overridden by `GEMMKIT_LHS_PACK_STRIDE` or
 /// [`set_lhs_pack_stride`]. `0` means auto (derived from the OS page size)
+#[doc(hidden)]
 pub const LHS_PACK_STRIDE_DEFAULT: usize = 0;
 static LHS_PACK_STRIDE: Threshold =
     Threshold::new("GEMMKIT_LHS_PACK_STRIDE", LHS_PACK_STRIDE_DEFAULT);
@@ -156,6 +172,7 @@ static LHS_PACK_STRIDE: Threshold =
 // beats the redundant per-worker packing it replaces. Above it, packing wins
 /// Compiled default for [`lhs_pack_span`]: overridden by `GEMMKIT_LHS_PACK_SPAN` or
 /// [`set_lhs_pack_span`]. `0` means auto (4 MiB, see `cache::lhs_pack_span_bytes`)
+#[doc(hidden)]
 pub const LHS_PACK_SPAN_DEFAULT: usize = 0;
 static LHS_PACK_SPAN: Threshold = Threshold::new("GEMMKIT_LHS_PACK_SPAN", LHS_PACK_SPAN_DEFAULT);
 
@@ -174,9 +191,11 @@ static LHS_PACK_SPAN: Threshold = Threshold::new("GEMMKIT_LHS_PACK_SPAN", LHS_PA
 /// Compiled default for [`lhs_pack_reuse`]: overridden by `GEMMKIT_LHS_PACK_REUSE` or
 /// [`set_lhs_pack_reuse`]. `0` drops the reuse floor (force-pack on the stride+span gate alone)
 #[cfg(target_arch = "aarch64")]
+#[doc(hidden)]
 pub const LHS_PACK_REUSE_DEFAULT: usize = 4;
 /// The non-aarch64 default. See the aarch64 doc above for what this knob controls
 #[cfg(not(target_arch = "aarch64"))]
+#[doc(hidden)]
 pub const LHS_PACK_REUSE_DEFAULT: usize = 128;
 static LHS_PACK_REUSE: Threshold = Threshold::new("GEMMKIT_LHS_PACK_REUSE", LHS_PACK_REUSE_DEFAULT);
 
@@ -242,6 +261,7 @@ static SMALL_MN_DIM: Threshold = Threshold::new("GEMMKIT_SMALL_MN_DIM", SMALL_MN
 // `small_k_threshold`: copy cost and cache geometry against the driver's padded deficit
 /// Compiled default for [`small_mn_pack_min_k`]: overridden by `GEMMKIT_SMALL_MN_PACK_MIN_K` or
 /// [`set_small_mn_pack_min_k`]
+#[doc(hidden)]
 pub const SMALL_MN_PACK_MIN_K_DEFAULT: usize = 16;
 static SMALL_MN_PACK_MIN_K: Threshold =
     Threshold::new("GEMMKIT_SMALL_MN_PACK_MIN_K", SMALL_MN_PACK_MIN_K_DEFAULT);
@@ -253,6 +273,7 @@ static SMALL_MN_PACK_MIN_K: Threshold =
 /// Compiled default for [`gemv_parallel_bytes`]: overridden by `GEMMKIT_GEMV_PARALLEL_BYTES` or
 /// [`set_gemv_parallel_bytes`]. `0` means auto (derived from the L2 size, see
 /// `crate::cache::gemv_parallel_floor_bytes`)
+#[doc(hidden)]
 pub const GEMV_PARALLEL_BYTES_DEFAULT: usize = 0;
 static GEMV_PARALLEL_BYTES: Threshold =
     Threshold::new("GEMMKIT_GEMV_PARALLEL_BYTES", GEMV_PARALLEL_BYTES_DEFAULT);
@@ -283,6 +304,7 @@ static GEMV_THREAD_CAP: Threshold =
 /// Compiled default for [`gemv_tier_step`]: overridden by `GEMMKIT_GEMV_TIER_STEP` or
 /// [`set_gemv_tier_step`]. `0` means auto (see `crate::parallel::GEMV_TIER_STEP_AUTO`), and `1`
 /// collapses the ladder onto its top tier
+#[doc(hidden)]
 pub const GEMV_TIER_STEP_DEFAULT: usize = 0;
 static GEMV_TIER_STEP: Threshold = Threshold::new("GEMMKIT_GEMV_TIER_STEP", GEMV_TIER_STEP_DEFAULT);
 
@@ -305,9 +327,11 @@ static GEMV_TIER_STEP: Threshold = Threshold::new("GEMMKIT_GEMV_TIER_STEP", GEMV
 /// `GEMMKIT_GEMV_AXPY_PAR_MIN_ROWS` or [`set_gemv_axpy_par_min_rows`]. `0` disables the floor,
 /// so a column-major gemv parallelizes on the bandwidth ladder alone
 #[cfg(not(target_arch = "aarch64"))]
+#[doc(hidden)]
 pub const GEMV_AXPY_PAR_MIN_ROWS_DEFAULT: usize = 16384;
 /// The aarch64 default, calibrated on an M4 Max (10P + 4E, no L3, 16 MiB shared P-cluster L2)
 #[cfg(target_arch = "aarch64")]
+#[doc(hidden)]
 pub const GEMV_AXPY_PAR_MIN_ROWS_DEFAULT: usize = 1024;
 static GEMV_AXPY_PAR_MIN_ROWS: Threshold = Threshold::new(
     "GEMMKIT_GEMV_AXPY_PAR_MIN_ROWS",
@@ -322,6 +346,7 @@ static GEMV_AXPY_PAR_MIN_ROWS: Threshold = Threshold::new(
 // means coarser balance but less overhead
 /// Compiled default for [`parallel_oversample`]: overridden by `GEMMKIT_PARALLEL_OVERSAMPLE` or
 /// [`set_parallel_oversample`]
+#[doc(hidden)]
 pub const PARALLEL_OVERSAMPLE_DEFAULT: usize = 8;
 static PARALLEL_OVERSAMPLE: Threshold =
     Threshold::new("GEMMKIT_PARALLEL_OVERSAMPLE", PARALLEL_OVERSAMPLE_DEFAULT);
@@ -375,6 +400,7 @@ static POOL_CLASSES: Threshold = Threshold::new("GEMMKIT_POOL_CLASSES", POOL_CLA
 /// Compiled default for [`full_width_mnk`]: overridden by `GEMMKIT_FULL_WIDTH_MNK` or
 /// [`set_full_width_mnk`]. `0` means auto (arch-split, 110_000_000 on x86 and 14_000_000 on
 /// aarch64, see `crate::parallel::FULL_WIDTH_MNK_AUTO`)
+#[doc(hidden)]
 pub const FULL_WIDTH_MNK_DEFAULT: usize = 0;
 static FULL_WIDTH_MNK: Threshold = Threshold::new("GEMMKIT_FULL_WIDTH_MNK", FULL_WIDTH_MNK_DEFAULT);
 
@@ -402,14 +428,17 @@ static WASM_THREADS: Threshold = Threshold::new("GEMMKIT_WASM_THREADS", WASM_THR
 /// [`set_shared_lhs_mnk`]. Public for the same reason as [`SMALL_K_THRESHOLD_DEFAULT`]: a
 /// calibration tool can read the shipped, arch-split value directly instead of mirroring it
 #[cfg(target_arch = "aarch64")]
+#[doc(hidden)]
 pub const SHARED_LHS_MNK_DEFAULT: usize = 6_000_000;
 /// The 64-bit non-aarch64 default. See the aarch64 doc above for what this knob controls
 #[cfg(all(not(target_arch = "aarch64"), target_pointer_width = "64"))]
+#[doc(hidden)]
 pub const SHARED_LHS_MNK_DEFAULT: usize = 8_000_000_000;
 // A 32-bit `usize` cannot hold the 8e9 literal above. The 32-bit default is `usize::MAX`
 // instead, which disables the shared pre-pass entirely (no `m*n*k` can ever reach it)
 /// The 32-bit non-aarch64 default. See the aarch64 doc above for what this knob controls
 #[cfg(all(not(target_arch = "aarch64"), not(target_pointer_width = "64")))]
+#[doc(hidden)]
 pub const SHARED_LHS_MNK_DEFAULT: usize = usize::MAX;
 static SHARED_LHS_MNK: Threshold = Threshold::new("GEMMKIT_SHARED_LHS_MNK", SHARED_LHS_MNK_DEFAULT);
 
@@ -420,6 +449,7 @@ static SHARED_LHS_MNK: Threshold = Threshold::new("GEMMKIT_SHARED_LHS_MNK", SHAR
 /// Compiled default for [`k_stream_max`]: overridden by `GEMMKIT_K_STREAM_MAX` or
 /// [`set_k_stream_max`]. Public for the same reason as [`SMALL_K_THRESHOLD_DEFAULT`]: a
 /// calibration tool reads it directly instead of hard-coding a copy of `32`
+#[doc(hidden)]
 pub const K_STREAM_MAX_DEFAULT: usize = 32;
 static K_STREAM_MAX: Threshold = Threshold::new("GEMMKIT_K_STREAM_MAX", K_STREAM_MAX_DEFAULT);
 
@@ -438,6 +468,7 @@ static K_STREAM_MAX: Threshold = Threshold::new("GEMMKIT_K_STREAM_MAX", K_STREAM
 /// calibration tool can read the shipped default as its baseline. Only consulted on aarch64
 /// (inert elsewhere). The default itself is not `#[cfg]`-split, since there is nothing
 /// arch-specific to calibrate for a value no other target reads
+#[doc(hidden)]
 pub const SEQ_INTERNAL_BYTES_PER_WORKER_DEFAULT: usize = 128 * 1024;
 static SEQ_INTERNAL_BYTES_PER_WORKER: Threshold = Threshold::new(
     "GEMMKIT_SEQ_INTERNAL_BYTES_PER_WORKER",
@@ -451,6 +482,7 @@ static SEQ_INTERNAL_BYTES_PER_WORKER: Threshold = Threshold::new(
 // often. That regresses throughput instead of improving balance
 /// Compiled default for [`packed_oversample`]: overridden by `GEMMKIT_PACKED_OVERSAMPLE` or
 /// [`set_packed_oversample`]
+#[doc(hidden)]
 pub const PACKED_OVERSAMPLE_DEFAULT: usize = 2;
 static PACKED_OVERSAMPLE: Threshold =
     Threshold::new("GEMMKIT_PACKED_OVERSAMPLE", PACKED_OVERSAMPLE_DEFAULT);
@@ -461,6 +493,7 @@ static PACKED_OVERSAMPLE: Threshold =
 // larger L2 does not by itself move MC
 /// Compiled default for [`mc_reg_panels`]: overridden by `GEMMKIT_MC_REG_PANELS` or
 /// [`set_mc_reg_panels`]
+#[doc(hidden)]
 pub const MC_REG_PANELS_DEFAULT: usize = 8;
 static MC_REG_PANELS: Threshold = Threshold::new("GEMMKIT_MC_REG_PANELS", MC_REG_PANELS_DEFAULT);
 
@@ -471,6 +504,7 @@ static MC_REG_PANELS: Threshold = Threshold::new("GEMMKIT_MC_REG_PANELS", MC_REG
 // packed-B panel's size, and is dead on any topology that reports an L3
 /// Compiled default for [`nc_no_l3_panels`]: overridden by `GEMMKIT_NC_NO_L3_PANELS` or
 /// [`set_nc_no_l3_panels`]
+#[doc(hidden)]
 pub const NC_NO_L3_PANELS_DEFAULT: usize = 512;
 static NC_NO_L3_PANELS: Threshold =
     Threshold::new("GEMMKIT_NC_NO_L3_PANELS", NC_NO_L3_PANELS_DEFAULT);
@@ -481,6 +515,7 @@ static NC_NO_L3_PANELS: Threshold =
 // never make a prepack call take the tiny-matrix branch by surprise
 /// Compiled default for [`tiny_block_dim`]: overridden by `GEMMKIT_TINY_BLOCK_DIM` or
 /// [`set_tiny_block_dim`]
+#[doc(hidden)]
 pub const TINY_BLOCK_DIM_DEFAULT: usize = 64;
 static TINY_BLOCK_DIM: Threshold = Threshold::new("GEMMKIT_TINY_BLOCK_DIM", TINY_BLOCK_DIM_DEFAULT);
 
@@ -515,6 +550,7 @@ pub(crate) const KC_SIZEOF_DIV_CAP: usize = 16;
 // estimate for kc is raised to at least this before the final rebalance pass. A small L1 cache
 // can then never starve the microkernel's depth-walk down to an impractically small kc
 /// Compiled default for [`kc_min`]: overridden by `GEMMKIT_KC_MIN` or [`set_kc_min`]
+#[doc(hidden)]
 pub const KC_MIN_DEFAULT: usize = 512;
 static KC_MIN: Threshold = Threshold::new("GEMMKIT_KC_MIN", KC_MIN_DEFAULT);
 
@@ -532,6 +568,7 @@ static KC_MIN: Threshold = Threshold::new("GEMMKIT_KC_MIN", KC_MIN_DEFAULT);
 /// Compiled default for [`deep_kc_bytes`]: overridden by `GEMMKIT_DEEP_KC_BYTES` or
 /// [`set_deep_kc_bytes`]. `0` means auto (half the detected L2, see
 /// `crate::cache::deep_k_engage_bytes`)
+#[doc(hidden)]
 pub const DEEP_KC_BYTES_DEFAULT: usize = 0;
 static DEEP_KC_BYTES: Threshold = Threshold::new("GEMMKIT_DEEP_KC_BYTES", DEEP_KC_BYTES_DEFAULT);
 
@@ -544,6 +581,7 @@ static DEEP_KC_BYTES: Threshold = Threshold::new("GEMMKIT_DEEP_KC_BYTES", DEEP_K
 /// Compiled default for [`prefetch_min_bytes`]: overridden by `GEMMKIT_PREFETCH_MIN_BYTES` or
 /// [`set_prefetch_min_bytes`]. `0` means auto (the per-core-reachable last-level cache, see
 /// `crate::cache::prefetch_ws_bytes`)
+#[doc(hidden)]
 pub const PREFETCH_MIN_BYTES_DEFAULT: usize = 0;
 static PREFETCH_MIN_BYTES: Threshold =
     Threshold::new("GEMMKIT_PREFETCH_MIN_BYTES", PREFETCH_MIN_BYTES_DEFAULT);
@@ -556,6 +594,7 @@ static PREFETCH_MIN_BYTES: Threshold =
 // strip geometry
 /// Compiled default for [`pack_transpose_tile`]: overridden by `GEMMKIT_PACK_TRANSPOSE_TILE` or
 /// [`set_pack_transpose_tile`]
+#[doc(hidden)]
 pub const PACK_TRANSPOSE_TILE_DEFAULT: usize = 16;
 static PACK_TRANSPOSE_TILE: Threshold =
     Threshold::new("GEMMKIT_PACK_TRANSPOSE_TILE", PACK_TRANSPOSE_TILE_DEFAULT);
@@ -568,6 +607,7 @@ static PACK_TRANSPOSE_TILE: Threshold =
 /// Compiled default for [`i8_vnni_min_par_mnk`]: overridden by `GEMMKIT_I8_VNNI_MIN_PAR_MNK` or
 /// [`set_i8_vnni_min_par_mnk`]
 #[cfg(feature = "int8")]
+#[doc(hidden)]
 pub const I8_VNNI_MIN_PAR_MNK_DEFAULT: usize = 768 * 768 * 768;
 #[cfg(feature = "int8")]
 static I8_VNNI_MIN_PAR_MNK: Threshold =
@@ -675,20 +715,24 @@ pub fn set_parallel_threshold(v: usize) {
 
 /// Get the RHS-packing gate, applied to `m`: B is packed once it is reused across more than this
 /// many row blocks
+#[doc(hidden)]
 pub fn rhs_pack_threshold() -> usize {
     RHS_PACK_THRESHOLD.get()
 }
 /// Override the RHS-packing gate
+#[doc(hidden)]
 pub fn set_rhs_pack_threshold(v: usize) {
     RHS_PACK_THRESHOLD.set(v);
 }
 
 /// Get the LHS-packing gate on per-worker column reuse: A is packed once a worker's share of
 /// column strips exceeds this
+#[doc(hidden)]
 pub fn lhs_pack_threshold() -> usize {
     LHS_PACK_THRESHOLD.get()
 }
 /// Override the LHS-packing gate
+#[doc(hidden)]
 pub fn set_lhs_pack_threshold(v: usize) {
     LHS_PACK_THRESHOLD.set(v);
 }
@@ -697,11 +741,13 @@ pub fn set_lhs_pack_threshold(v: usize) {
 /// reaches this many bytes is packed to avoid a TLB/cache-hostile strided read. This packing is
 /// independent of the reuse gate above. `0` (the default) means auto: the gate is derived from
 /// the OS page size
+#[doc(hidden)]
 pub fn lhs_pack_stride() -> usize {
     LHS_PACK_STRIDE.get()
 }
 /// Override the LHS-packing depth-stride gate, in bytes. `0` restores the page-size-derived
 /// auto value
+#[doc(hidden)]
 pub fn set_lhs_pack_stride(v: usize) {
     LHS_PACK_STRIDE.set(v);
 }
@@ -709,10 +755,12 @@ pub fn set_lhs_pack_stride(v: usize) {
 /// Get the LHS-packing address-span gate, in bytes. The stride gate only force-packs a
 /// column-major A once 2 conditions hold. The whole depth-slice walk (`csa * sizeof(Lhs) * kc`)
 /// must also reach this many bytes of address range. `0` (the default) means auto (4 MiB)
+#[doc(hidden)]
 pub fn lhs_pack_span() -> usize {
     LHS_PACK_SPAN.get()
 }
 /// Override the LHS-packing address-span gate, in bytes. `0` restores the auto value
+#[doc(hidden)]
 pub fn set_lhs_pack_span(v: usize) {
     LHS_PACK_SPAN.set(v);
 }
@@ -720,10 +768,12 @@ pub fn set_lhs_pack_span(v: usize) {
 /// Get the LHS-packing reuse floor for the strided-LHS force-pack. The stride+span gate only
 /// fires when at least this many `nr`-wide column tiles reuse each packed A panel. `0` drops
 /// the floor (force-pack on the stride+span gate alone)
+#[doc(hidden)]
 pub fn lhs_pack_reuse() -> usize {
     LHS_PACK_REUSE.get()
 }
 /// Override the LHS-packing reuse floor. `0` drops the floor (force-pack on stride+span alone)
+#[doc(hidden)]
 pub fn set_lhs_pack_reuse(v: usize) {
     LHS_PACK_REUSE.set(v);
 }
@@ -763,20 +813,24 @@ pub fn set_small_mn_dim(v: usize) {
 /// horizontal dot once `k` exceeds this. Otherwise it stays on the register-tiling driver. The
 /// zero-copy tier, where both operands are already unit-stride along `k`, ignores this knob and
 /// gates on `small_k_threshold` instead
+#[doc(hidden)]
 pub fn small_mn_pack_min_k() -> usize {
     SMALL_MN_PACK_MIN_K.get()
 }
 /// Override the small-`m,n` horizontal route's PACK-tier `k` gate
+#[doc(hidden)]
 pub fn set_small_mn_pack_min_k(v: usize) {
     SMALL_MN_PACK_MIN_K.set(v);
 }
 
 /// Get the gemv/gevv parallelism byte floor. `0` means auto: derive it from the L2 size (see
 /// `crate::cache::gemv_parallel_floor_bytes`). A non-zero value is the floor verbatim
+#[doc(hidden)]
 pub fn gemv_parallel_bytes() -> usize {
     GEMV_PARALLEL_BYTES.get()
 }
 /// Override the gemv/gevv parallelism byte floor (`0` restores the L2-derived auto value)
+#[doc(hidden)]
 pub fn set_gemv_parallel_bytes(v: usize) {
     GEMV_PARALLEL_BYTES.set(v);
 }
@@ -796,10 +850,12 @@ pub fn set_gemv_thread_cap(v: usize) {
 /// [`gemv_parallel_bytes`]. `0` means auto (see `crate::parallel::GEMV_TIER_STEP_AUTO`).
 /// Consulted only when the auto path runs (`gemv_thread_cap` is `0`) with 2 or more pool tiers
 /// active (`pool_classes`)
+#[doc(hidden)]
 pub fn gemv_tier_step() -> usize {
     GEMV_TIER_STEP.get()
 }
 /// Override the gemv/gevv worker ladder's byte spacing (`0` restores the auto value)
+#[doc(hidden)]
 pub fn set_gemv_tier_step(v: usize) {
     GEMV_TIER_STEP.set(v);
 }
@@ -809,89 +865,107 @@ pub fn set_gemv_tier_step(v: usize) {
 /// memory axis and costs more sequentiality than the extra workers buy back. `0` disables the
 /// floor. Consulted only on the column-major float route: a row-major matrix, and the
 /// mixed-precision twin, both scale and are never gated
+#[doc(hidden)]
 pub fn gemv_axpy_par_min_rows() -> usize {
     GEMV_AXPY_PAR_MIN_ROWS.get()
 }
 /// Override the column-major gemv serial floor (`0` disables it, restoring the plain ladder)
+#[doc(hidden)]
 pub fn set_gemv_axpy_par_min_rows(v: usize) {
     GEMV_AXPY_PAR_MIN_ROWS.set(v);
 }
 
 /// Get the parallel dynamic-scheduling oversample factor (target chunks per worker). Always
 /// `>= 1` so the scheduler can never be handed a zero-sized grain
+#[doc(hidden)]
 pub fn parallel_oversample() -> usize {
     PARALLEL_OVERSAMPLE.get().max(1)
 }
 /// Override the parallel dynamic-scheduling oversample factor
+#[doc(hidden)]
 pub fn set_parallel_oversample(v: usize) {
     PARALLEL_OVERSAMPLE.set(v);
 }
 
 /// Get the shared-LHS A-pack workload gate (`m*n*k`): the shared pre-pack engages at or above
 /// it. Below it, each worker still packs its own copy of A
+#[doc(hidden)]
 pub fn shared_lhs_mnk() -> usize {
     SHARED_LHS_MNK.get()
 }
 /// Override the shared-LHS A-pack workload gate (`m*n*k`)
+#[doc(hidden)]
 pub fn set_shared_lhs_mnk(v: usize) {
     SHARED_LHS_MNK.set(v);
 }
 
 /// Get the axpy-gemv output register-blocking depth ceiling: register-blocking is used when
 /// `k <= this`
+#[doc(hidden)]
 pub fn k_stream_max() -> usize {
     K_STREAM_MAX.get()
 }
 /// Override the axpy-gemv output register-blocking depth ceiling
+#[doc(hidden)]
 pub fn set_k_stream_max(v: usize) {
     K_STREAM_MAX.set(v);
 }
 
 /// Get the aarch64 batched-GEMM `SequentialInternal` byte crossover (per-batch-worker share)
+#[doc(hidden)]
 pub fn seq_internal_bytes_per_worker() -> usize {
     SEQ_INTERNAL_BYTES_PER_WORKER.get()
 }
 /// Override the aarch64 batched-GEMM `SequentialInternal` byte crossover
+#[doc(hidden)]
 pub fn set_seq_internal_bytes_per_worker(v: usize) {
     SEQ_INTERNAL_BYTES_PER_WORKER.set(v);
 }
 
 /// Get the packed-LHS dynamic-scheduling split target (target chunks per worker). Always `>= 1`
 /// so the grain computation can never target zero chunks
+#[doc(hidden)]
 pub fn packed_oversample() -> usize {
     PACKED_OVERSAMPLE.get().max(1)
 }
 /// Override the packed-LHS dynamic-scheduling split target
+#[doc(hidden)]
 pub fn set_packed_oversample(v: usize) {
     PACKED_OVERSAMPLE.set(v);
 }
 
 /// Get the MC cap, in microtile rows (the A macro-panel is bounded to `this * MR` rows). Always
 /// `>= 1` so `MC` stays a positive multiple of `MR`
+#[doc(hidden)]
 pub fn mc_reg_panels() -> usize {
     MC_REG_PANELS.get().max(1)
 }
 /// Override the MC cap, in microtile rows
+#[doc(hidden)]
 pub fn set_mc_reg_panels(v: usize) {
     MC_REG_PANELS.set(v);
 }
 
 /// Get the no-L3 NC cap, in microtile columns (`NC <= this * NR`). Consulted only when the
 /// machine reports no L3
+#[doc(hidden)]
 pub fn nc_no_l3_panels() -> usize {
     NC_NO_L3_PANELS.get()
 }
 /// Override the no-L3 NC cap, in microtile columns
+#[doc(hidden)]
 pub fn set_nc_no_l3_panels(v: usize) {
     NC_NO_L3_PANELS.set(v);
 }
 
 /// Get the small-matrix shortcut gate: a shape with both `m` and `n` at or below this skips the
 /// full blocking model. The prepack paths dodge this branch via a `this + 1` sentinel
+#[doc(hidden)]
 pub fn tiny_block_dim() -> usize {
     TINY_BLOCK_DIM.get()
 }
 /// Override the small-matrix shortcut gate
+#[doc(hidden)]
 pub fn set_tiny_block_dim(v: usize) {
     TINY_BLOCK_DIM.set(v);
 }
@@ -922,10 +996,12 @@ pub(crate) fn tiny_kc(sizeof: usize) -> usize {
 
 /// Get the main-model `kc` floor: the L1-fit depth estimate is raised to at least this before the
 /// last-panel rebalance
+#[doc(hidden)]
 pub fn kc_min() -> usize {
     KC_MIN.get()
 }
 /// Override the main-model `kc` floor
+#[doc(hidden)]
 pub fn set_kc_min(v: usize) {
     KC_MIN.set(v);
 }
@@ -934,10 +1010,12 @@ pub fn set_kc_min(v: usize) {
 /// f32-output multi-slice twin once its single RHS micropanel (`nr * k * sizeof(N)`) exceeds
 /// this. `0` (the default) means auto: derive the gate from the detected L2 (see
 /// `crate::cache::deep_k_engage_bytes`). A non-zero value is the byte threshold verbatim
+#[doc(hidden)]
 pub fn deep_kc_bytes() -> usize {
     DEEP_KC_BYTES.get()
 }
 /// Override the deep-contraction engage gate, in bytes (`0` restores the L2-derived auto value)
+#[doc(hidden)]
 pub fn set_deep_kc_bytes(v: usize) {
     DEEP_KC_BYTES.set(v);
 }
@@ -947,20 +1025,24 @@ pub fn set_deep_kc_bytes(v: usize) {
 /// C bytes together) exceeds this. `0` (the default) means auto: derive the gate from the
 /// detected last-level cache (see `crate::cache::prefetch_ws_bytes`). A non-zero value is the
 /// byte threshold verbatim, so `usize::MAX` disables the prefetch and `1` forces it on
+#[doc(hidden)]
 pub fn prefetch_min_bytes() -> usize {
     PREFETCH_MIN_BYTES.get()
 }
 /// Override the C-tile prefetch engage gate, in bytes (`0` restores the LLC-derived auto value)
+#[doc(hidden)]
 pub fn set_prefetch_min_bytes(v: usize) {
     PREFETCH_MIN_BYTES.set(v);
 }
 
 /// Get the cache-blocked-transpose strip length used by the strided packing paths. Always `>= 1`
 /// so the strip loop always advances
+#[doc(hidden)]
 pub fn pack_transpose_tile() -> usize {
     PACK_TRANSPOSE_TILE.get().max(1)
 }
 /// Override the cache-blocked-transpose strip length
+#[doc(hidden)]
 pub fn set_pack_transpose_tile(v: usize) {
     PACK_TRANSPOSE_TILE.set(v);
 }
@@ -969,11 +1051,13 @@ pub fn set_pack_transpose_tile(v: usize) {
 /// hands a multi-threaded problem to the widen fallback instead. The 2 kernels are bit-identical,
 /// so which one runs never changes the result
 #[cfg(feature = "int8")]
+#[doc(hidden)]
 pub fn i8_vnni_min_par_mnk() -> usize {
     I8_VNNI_MIN_PAR_MNK.get()
 }
 /// Override the i8 VNNI small-parallel fallback gate
 #[cfg(feature = "int8")]
+#[doc(hidden)]
 pub fn set_i8_vnni_min_par_mnk(v: usize) {
     I8_VNNI_MIN_PAR_MNK.set(v);
 }
@@ -1004,10 +1088,12 @@ pub fn set_pool_classes(v: usize) {
 /// private pool tier for the full machine width. `0` means auto (arch-split, 110_000_000 on
 /// x86 and 14_000_000 on aarch64). Consulted only when the size-class pools are active
 /// (`pool_classes` is non-zero)
+#[doc(hidden)]
 pub fn full_width_mnk() -> usize {
     FULL_WIDTH_MNK.get()
 }
 /// Override the full-machine-width work gate (`0` restores the arch-split auto value)
+#[doc(hidden)]
 pub fn set_full_width_mnk(v: usize) {
     FULL_WIDTH_MNK.set(v);
 }

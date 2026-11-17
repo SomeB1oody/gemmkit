@@ -8,6 +8,20 @@ workspace crates (`gemmkit`, `gemmkit-ndarray`, `gemmkit-nalgebra`, `gemmkit-fae
 `gemmkit-tune`) share one version and release in lockstep. So releases are recorded
 once, with per-crate subsections where a change is crate-specific.
 
+## [Unreleased]
+
+### gemmkit
+
+#### Changed
+
+- **Breaking:** 23 of the 32 tuning knobs are no longer a stable API. Their
+  `tuning::*` getter, `set_*` setter, and `*_DEFAULT` constant are now
+  `#[doc(hidden)]`. They still work, and a `GEMMKIT_*` profile still applies to them,
+  but a release can rename, re-scale, or remove one without a semver-major bump. The
+  9 stable knobs are `PARALLEL_THRESHOLD`, `PAR_MNK_PER_WORKER`, `POOL_CLASSES`,
+  `GEMV_THRESHOLD`, `GEMV_THREAD_CAP`, `SMALL_K_THRESHOLD`, `SMALL_MN_DIM`, `KC`, and
+  `WASM_THREADS`
+
 ## [0.1.2] - 2026-07-29
 
 ### gemmkit
