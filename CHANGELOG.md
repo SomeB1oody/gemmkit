@@ -21,6 +21,11 @@ once, with per-crate subsections where a change is crate-specific.
   9 stable knobs are `PARALLEL_THRESHOLD`, `PAR_MNK_PER_WORKER`, `POOL_CLASSES`,
   `GEMV_THRESHOLD`, `GEMV_THREAD_CAP`, `SMALL_K_THRESHOLD`, `SMALL_MN_DIM`, `KC`, and
   `WASM_THREADS`
+- **Breaking:** the `driver`, `kernel`, and `simd` modules are now `#[doc(hidden)]`
+  and are no longer a stable API. They are the engine's internals. An out-of-crate
+  kernel family could only call `driver::run` directly, and could not reach the
+  `gemm` dispatch, the special paths, or the prepacked and batched entries. The
+  modules stay reachable for the test suites
 
 ## [0.1.2] - 2026-07-29
 

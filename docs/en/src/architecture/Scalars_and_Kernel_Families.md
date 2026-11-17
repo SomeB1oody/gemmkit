@@ -93,14 +93,14 @@ That single-rounding guarantee is what makes the mixed-precision results defensi
 
 ## The open/closed proof
 
-The claim that the family seam is open for extension is not just prose. `gemmkit/tests/open_closed.rs` enforces it. This is an integration test that lives outside the crate, so it sees only the public API.
+The claim that the family seam is open for extension is not just prose. `gemmkit/tests/open_closed.rs` enforces it. This is an integration test that lives outside the crate, so it sees no private item. The modules it uses (`driver`, `kernel`, `simd`) are `#[doc(hidden)]` engine internals and are not a stable API. The test guards the in-crate design, not a third-party contract.
 
-The test declares `NaiveFloat`, a deliberately naive second float family that shares nothing with `FloatGemm`. It reimplements micropanel packing from scratch, because the crate's internal `pack` helper is not visible to it. This is exactly the situation a third party would be in. `NaiveFloat` also supplies a plain scalar triple-loop `microkernel`.
+The test declares `NaiveFloat`, a deliberately naive second float family that shares nothing with `FloatGemm`. It reimplements micropanel packing from scratch, because the crate's internal `pack` helper is not visible to it. `NaiveFloat` also supplies a plain scalar triple-loop `microkernel`.
 
 The test then drives the unchanged generic driver, `driver::run::<NaiveFloat, ScalarTok, 4, 4>`, on a 40x33x28 problem. It checks the result against an `f64` reference.
 
-The test's main value is that it compiles at all. A second family drove the driver with no edit to `driver.rs` or `pack.rs`. It used nothing but public items: `gemmkit::kernel::KernelFamily`, `gemmkit::simd::ScalarTok`, `gemmkit::driver::run`, `Workspace`, and `Parallelism`.
+The test's main value is that it compiles at all. A second family drove the driver with no edit to `driver.rs` or `pack.rs`. It used nothing but these items: `gemmkit::kernel::KernelFamily`, `gemmkit::simd::ScalarTok`, `gemmkit::driver::run`, `Workspace`, and `Parallelism`.
 
-Any refactor that closes the seam breaks this file first. Examples include a driver branch on a concrete family, a newly required private helper, or a leaked internal type in the trait's signature. Such a refactor breaks this test before it breaks a downstream user.
+Any refactor that closes the seam breaks this file first. Examples include a driver branch on a concrete family, a newly required private helper, or a leaked internal type in the trait's signature. Such a refactor breaks this test before it costs the next family its clean addition.
 
-[Testing and Verification](Testing_and_Verification.md) covers the wider testing story, including how the real families are cross-checked against oracles. [Extension Points](Extension_Points.md) covers what third parties can build on this seam.
+[Testing and Verification](Testing_and_Verification.md) covers the wider testing story, including how the real families are cross-checked against oracles. [Extension Points](Extension_Points.md) covers what a contributor can build on this seam.

@@ -27,10 +27,14 @@
 //! ## Architecture in brief
 //!
 //! Every axis of variation lives behind a trait. The instruction set is
-//! [`simd::SimdOps`], the element type is [`scalar::Scalar`], and the operation
-//! family is [`kernel::KernelFamily`]. One generic 5-loop [`driver`] and one generic
+//! `simd::SimdOps`, the element type is [`scalar::Scalar`], and the operation
+//! family is `kernel::KernelFamily`. One generic 5-loop `driver` and one generic
 //! microkernel cover every `(type, ISA, tile)` combination with no macros and no
 //! `transmute`. See `ARCHITECTURE.md` for the full tour
+//!
+//! The `driver`, `kernel`, and `simd` modules are the engine's internals. They are
+//! `#[doc(hidden)]` and are not a stable API. They stay reachable only so the test
+//! suites can drive a kernel or an ISA token directly
 //!
 //! ## Features
 //!
@@ -67,13 +71,17 @@ extern crate alloc;
 
 // Cache topology detection and BLIS-model analytical blocking (layer L3)
 pub mod cache;
-// Generic 5-loop GEMM driver, generic over the kernel family and the ISA (layer L5)
+// Generic 5-loop GEMM driver, generic over the kernel family and the ISA (layer L5). Engine
+// internals: reachable for the test suites, hidden from the docs, and not covered by semver
+#[doc(hidden)]
 pub mod driver;
-// Kernel families: the operation-family seam (layer L4)
+// Kernel families: the operation-family seam (layer L4). Engine internals, as `driver`
+#[doc(hidden)]
 pub mod kernel;
 // Numeric scalar abstraction: identity constants and the accumulator type (layer L0)
 pub mod scalar;
-// SIMD abstraction: ISA tokens and per-type vector ops (layer L0)
+// SIMD abstraction: ISA tokens and per-type vector ops (layer L0). Engine internals, as `driver`
+#[doc(hidden)]
 pub mod simd;
 // Tuning surface: heuristic thresholds with env-var and setter overrides
 pub mod tuning;

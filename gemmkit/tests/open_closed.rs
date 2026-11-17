@@ -1,8 +1,10 @@
 //! Proof that the `KernelFamily` seam is open for extension: this file defines a 2nd,
-//! independently written family using only gemmkit's public API, and drives it through the
-//! unchanged `driver::run` generic. That this file compiles at all, from outside the crate, and
-//! produces a correct result, is the test: no `driver.rs` or `pack.rs` change is needed to add a
-//! family
+//! independently written family and drives it through the unchanged `driver::run` generic. That
+//! this file compiles at all, and produces a correct result, is the test: no `driver.rs` or
+//! `pack.rs` change is needed to add a family
+//!
+//! The seam is an internal one. `driver`, `kernel`, and `simd` are `#[doc(hidden)]` engine
+//! modules, not a stable API, so this guards the in-crate design and not a 3rd-party contract
 
 use gemmkit::kernel::{AlphaStatus, BetaStatus, KernelFamily};
 use gemmkit::scalar::Scalar;
@@ -15,7 +17,7 @@ use gemmkit::{Parallelism, Workspace, driver};
 struct NaiveFloat;
 
 /// Micropanel-major packing, reimplemented from scratch: the crate's internal packing helpers are
-/// not visible from outside the crate, exactly the situation a 3rd-party family would be in
+/// not visible from outside the crate
 unsafe fn pack_panels(
     mut d: *mut f32,
     src: *const f32,

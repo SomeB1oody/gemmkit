@@ -614,6 +614,11 @@ requantize vector store is proven bit-equal to its scalar map, per lane.
 
 ## Extension points
 
+These seams are internal. The `driver`, `kernel`, and `simd` modules are
+`#[doc(hidden)]` and are not a stable API. They stay reachable only so the
+test suites can drive a kernel or an ISA token directly. An extension is a
+change to gemmkit itself.
+
 - **A new ISA backend** needs:
   - a zero-sized token with a `Simd::vectorize` trampoline
   - `SimdOps<T>` impls for the element types it accelerates

@@ -2,7 +2,7 @@
 
 gemmkit's variation points are traits, const generics, and typed function pointers stored in `OnceLock` slots. There are no macros and no `transmute`. That discipline exists for 1 reason. The library expects 4 kinds of growth: a new instruction set, a new element type, a new dot-product instruction, and a new fused transform. Each one should land as additive code, with a short, checkable list of touch points. Each one should also leave the driver, the packing routines, and the blocking model untouched.
 
-This page turns those 4 recipes into walkthroughs. It is written for someone extending the crate itself. The seams stay public enough that the most important one, driving the generic driver with your own kernel family, also works from outside the crate. A test proves it.
+This page turns those 4 recipes into walkthroughs. It is written for someone extending the crate itself. The seams are internal: the `driver`, `kernel`, and `simd` modules are `#[doc(hidden)]` and are not a stable API, so a new family or ISA belongs in a change to gemmkit, not in a downstream crate. A test still proves the most important seam, driving the generic driver with a second kernel family.
 
 ## A new ISA backend
 
@@ -45,7 +45,7 @@ Often a new family is not needed at all. If the type is a narrow input over an e
 
 Wiring the new type into the public API means adding a dispatch module under `gemmkit/src/dispatch/`, with its own `OnceLock` slot per type. Feature detection runs once, the winning monomorphized entry points get cached, and every later call becomes 1 indirect call. Copy `dispatch/mixed.rs` as a pattern for 2 types, gemv/small-mn/small-k reroutes, and a dot-kernel selection wrinkle. Copy `dispatch/int.rs` instead for a heterogeneous task type.
 
-The open/closed property here is not folklore. `gemmkit/tests/open_closed.rs` enforces it directly. That test defines `NaiveFloat`, an independently written family with its own packing and a plain scalar microkernel, built using only public items. It then drives the *unchanged* public `driver::run` with `NaiveFloat`, and checks the result against an `f64` reference. If a driver change ever breaks the family seam, that test fails to compile. It also works as the template to start a new family from.
+The open/closed property here is not folklore. `gemmkit/tests/open_closed.rs` enforces it directly. That test defines `NaiveFloat`, an independently written family with its own packing and a plain scalar microkernel, built without any private helper. It then drives the *unchanged* `driver::run` with `NaiveFloat`, and checks the result against an `f64` reference. If a driver change ever breaks the family seam, that test fails to compile. It also works as the template to start a new family from.
 
 ## A dot-product instruction
 
