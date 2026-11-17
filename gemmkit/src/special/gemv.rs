@@ -1215,7 +1215,7 @@ mod tests {
         check_f32(ScalarTok, "scalar/f32");
         check_f64(ScalarTok, "scalar/f64");
 
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         {
             use crate::simd::{Avx512F, Fma};
             if is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma") {
@@ -1334,7 +1334,7 @@ mod tests {
         dot_check_f32(ScalarTok, "scalar/f32");
         dot_check_f64(ScalarTok, "scalar/f64");
 
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         {
             use crate::simd::{Avx512F, Fma};
             if is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma") {

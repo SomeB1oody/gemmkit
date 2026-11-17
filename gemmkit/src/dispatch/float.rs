@@ -24,7 +24,7 @@ use crate::scalar::Float;
 use crate::simd::Neon;
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
 use crate::simd::Simd128;
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 use crate::simd::{Avx512F, Fma};
 use crate::simd::{ScalarTok, SimdOps};
 use crate::special::{gemv, small_k, small_mn};
@@ -292,22 +292,22 @@ unsafe fn gemm_f64_scalar(t: Task<f64>, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_typed::<f64, ScalarTok, 4, 4>(ScalarTok, t, par, ws) }
 }
 
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 unsafe fn gemm_f32_fma(t: Task<f32>, par: Parallelism, ws: &mut Workspace) {
     // MR = 2*8 = 16, NR = 6 -> 12 acc + 2 lhs + 1 rhs = 15 of 16 YMM
     unsafe { run_typed::<f32, Fma, 2, 6>(Fma, t, par, ws) }
 }
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 unsafe fn gemm_f64_fma(t: Task<f64>, par: Parallelism, ws: &mut Workspace) {
     // MR = 2*4 = 8, NR = 6, same 15-YMM budget as f32
     unsafe { run_typed::<f64, Fma, 2, 6>(Fma, t, par, ws) }
 }
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 unsafe fn gemm_f32_avx512f(t: Task<f32>, par: Parallelism, ws: &mut Workspace) {
     // MR = 2*16 = 32, NR = 12 -> 24 acc + 2 lhs + 1 rhs = 27 of 32 ZMM
     unsafe { run_typed::<f32, Avx512F, 2, 12>(Avx512F, t, par, ws) }
 }
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 unsafe fn gemm_f64_avx512f(t: Task<f64>, par: Parallelism, ws: &mut Workspace) {
     // MR = 2*8 = 16, NR = 12, same 27-ZMM budget as f32
     unsafe { run_typed::<f64, Avx512F, 2, 12>(Avx512F, t, par, ws) }
@@ -350,19 +350,19 @@ unsafe fn gemm_f32_scalar_packed(r: PackedConsume<f32>, par: Parallelism, ws: &m
 unsafe fn gemm_f64_scalar_packed(r: PackedConsume<f64>, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_packed_typed::<f64, ScalarTok, 4, 4>(ScalarTok, r, par, ws) }
 }
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 unsafe fn gemm_f32_fma_packed(r: PackedConsume<f32>, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_packed_typed::<f32, Fma, 2, 6>(Fma, r, par, ws) }
 }
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 unsafe fn gemm_f64_fma_packed(r: PackedConsume<f64>, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_packed_typed::<f64, Fma, 2, 6>(Fma, r, par, ws) }
 }
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 unsafe fn gemm_f32_avx512f_packed(r: PackedConsume<f32>, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_packed_typed::<f32, Avx512F, 2, 12>(Avx512F, r, par, ws) }
 }
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 unsafe fn gemm_f64_avx512f_packed(r: PackedConsume<f64>, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_packed_typed::<f64, Avx512F, 2, 12>(Avx512F, r, par, ws) }
 }
@@ -404,7 +404,7 @@ unsafe fn gemm_f64_scalar_fused(
 ) {
     unsafe { run_typed_fused::<f64, ScalarTok, 4, 4>(ScalarTok, t, epi, par, ws) }
 }
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f32_fma_fused(
     t: Task<f32>,
     epi: FusedEpi<f32>,
@@ -413,7 +413,7 @@ unsafe fn gemm_f32_fma_fused(
 ) {
     unsafe { run_typed_fused::<f32, Fma, 2, 6>(Fma, t, epi, par, ws) }
 }
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f64_fma_fused(
     t: Task<f64>,
     epi: FusedEpi<f64>,
@@ -422,7 +422,7 @@ unsafe fn gemm_f64_fma_fused(
 ) {
     unsafe { run_typed_fused::<f64, Fma, 2, 6>(Fma, t, epi, par, ws) }
 }
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f32_avx512f_fused(
     t: Task<f32>,
     epi: FusedEpi<f32>,
@@ -431,7 +431,7 @@ unsafe fn gemm_f32_avx512f_fused(
 ) {
     unsafe { run_typed_fused::<f32, Avx512F, 2, 12>(Avx512F, t, epi, par, ws) }
 }
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f64_avx512f_fused(
     t: Task<f64>,
     epi: FusedEpi<f64>,
@@ -507,7 +507,7 @@ unsafe fn gemm_f64_scalar_packed_fused(
 ) {
     unsafe { run_typed_packed_fused::<f64, ScalarTok, 4, 4>(ScalarTok, r, epi, par, ws) }
 }
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f32_fma_packed_fused(
     r: PackedConsume<f32>,
     epi: FusedEpi<f32>,
@@ -516,7 +516,7 @@ unsafe fn gemm_f32_fma_packed_fused(
 ) {
     unsafe { run_typed_packed_fused::<f32, Fma, 2, 6>(Fma, r, epi, par, ws) }
 }
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f64_fma_packed_fused(
     r: PackedConsume<f64>,
     epi: FusedEpi<f64>,
@@ -525,7 +525,7 @@ unsafe fn gemm_f64_fma_packed_fused(
 ) {
     unsafe { run_typed_packed_fused::<f64, Fma, 2, 6>(Fma, r, epi, par, ws) }
 }
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f32_avx512f_packed_fused(
     r: PackedConsume<f32>,
     epi: FusedEpi<f32>,
@@ -534,7 +534,7 @@ unsafe fn gemm_f32_avx512f_packed_fused(
 ) {
     unsafe { run_typed_packed_fused::<f32, Avx512F, 2, 12>(Avx512F, r, epi, par, ws) }
 }
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f64_avx512f_packed_fused(
     r: PackedConsume<f64>,
     epi: FusedEpi<f64>,
@@ -826,7 +826,7 @@ const DISP_F64_SCALAR: Dispatched<f64> = Dispatched {
     depth_multiple: 1,
 };
 
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 const DISP_F32_FMA: Dispatched<f32> = Dispatched {
     run: gemm_f32_fma,
     run_packed: gemm_f32_fma_packed,
@@ -838,7 +838,7 @@ const DISP_F32_FMA: Dispatched<f32> = Dispatched {
     nr: 6,
     depth_multiple: 1,
 };
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 const DISP_F64_FMA: Dispatched<f64> = Dispatched {
     run: gemm_f64_fma,
     run_packed: gemm_f64_fma_packed,
@@ -851,7 +851,7 @@ const DISP_F64_FMA: Dispatched<f64> = Dispatched {
     depth_multiple: 1,
 };
 
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 const DISP_F32_AVX512F: Dispatched<f32> = Dispatched {
     run: gemm_f32_avx512f,
     run_packed: gemm_f32_avx512f_packed,
@@ -863,7 +863,7 @@ const DISP_F32_AVX512F: Dispatched<f32> = Dispatched {
     nr: 12,
     depth_multiple: 1,
 };
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 const DISP_F64_AVX512F: Dispatched<f64> = Dispatched {
     run: gemm_f64_avx512f,
     run_packed: gemm_f64_avx512f_packed,
@@ -929,7 +929,7 @@ const DISP_F64_SIMD128: Dispatched<f64> = Dispatched {
 fn select_f32() -> Dispatched<f32> {
     match forced_isa() {
         ForcedIsa::Scalar => return DISP_F32_SCALAR,
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Fma => {
             assert!(
                 x86_isa_detected!("avx2") && x86_isa_detected!("fma"),
@@ -937,7 +937,7 @@ fn select_f32() -> Dispatched<f32> {
             );
             return DISP_F32_FMA;
         }
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             assert!(
                 x86_isa_detected!("avx512f"),
@@ -945,7 +945,7 @@ fn select_f32() -> Dispatched<f32> {
             );
             return DISP_F32_AVX512F;
         }
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(not(gemmkit_x86_simd))]
         ForcedIsa::Fma | ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             panic!("GEMMKIT_REQUIRE_ISA: requested SIMD ISA is unavailable on this target")
         }
@@ -965,7 +965,7 @@ fn select_f32() -> Dispatched<f32> {
         }
         ForcedIsa::Auto => {}
     }
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(gemmkit_x86_simd)]
     {
         if x86_isa_detected!("avx512f") {
             return DISP_F32_AVX512F;
@@ -1000,7 +1000,7 @@ fn select_f32() -> Dispatched<f32> {
 fn select_f64() -> Dispatched<f64> {
     match forced_isa() {
         ForcedIsa::Scalar => return DISP_F64_SCALAR,
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Fma => {
             assert!(
                 x86_isa_detected!("avx2") && x86_isa_detected!("fma"),
@@ -1008,7 +1008,7 @@ fn select_f64() -> Dispatched<f64> {
             );
             return DISP_F64_FMA;
         }
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             assert!(
                 x86_isa_detected!("avx512f"),
@@ -1016,7 +1016,7 @@ fn select_f64() -> Dispatched<f64> {
             );
             return DISP_F64_AVX512F;
         }
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(not(gemmkit_x86_simd))]
         ForcedIsa::Fma | ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             panic!("GEMMKIT_REQUIRE_ISA: requested SIMD ISA is unavailable on this target")
         }
@@ -1036,7 +1036,7 @@ fn select_f64() -> Dispatched<f64> {
         }
         ForcedIsa::Auto => {}
     }
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(gemmkit_x86_simd)]
     {
         if x86_isa_detected!("avx512f") {
             return DISP_F64_AVX512F;
@@ -1200,7 +1200,7 @@ unsafe fn gemm_f64_scalar_map(
 ) {
     unsafe { run_typed_map::<f64, ScalarTok, 4, 4>(ScalarTok, t, epi, par, ws) }
 }
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f32_fma_map(
     t: Task<f32>,
     epi: MapEpi<'_, f32>,
@@ -1209,7 +1209,7 @@ unsafe fn gemm_f32_fma_map(
 ) {
     unsafe { run_typed_map::<f32, Fma, 2, 6>(Fma, t, epi, par, ws) }
 }
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f64_fma_map(
     t: Task<f64>,
     epi: MapEpi<'_, f64>,
@@ -1218,7 +1218,7 @@ unsafe fn gemm_f64_fma_map(
 ) {
     unsafe { run_typed_map::<f64, Fma, 2, 6>(Fma, t, epi, par, ws) }
 }
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f32_avx512f_map(
     t: Task<f32>,
     epi: MapEpi<'_, f32>,
@@ -1227,7 +1227,7 @@ unsafe fn gemm_f32_avx512f_map(
 ) {
     unsafe { run_typed_map::<f32, Avx512F, 2, 12>(Avx512F, t, epi, par, ws) }
 }
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f64_avx512f_map(
     t: Task<f64>,
     epi: MapEpi<'_, f64>,
@@ -1289,7 +1289,7 @@ unsafe fn gemm_f64_simd128_map(
 fn select_map_f32() -> MapFn<f32> {
     match forced_isa() {
         ForcedIsa::Scalar => return gemm_f32_scalar_map,
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Fma => {
             assert!(
                 x86_isa_detected!("avx2") && x86_isa_detected!("fma"),
@@ -1297,7 +1297,7 @@ fn select_map_f32() -> MapFn<f32> {
             );
             return gemm_f32_fma_map;
         }
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             assert!(
                 x86_isa_detected!("avx512f"),
@@ -1305,7 +1305,7 @@ fn select_map_f32() -> MapFn<f32> {
             );
             return gemm_f32_avx512f_map;
         }
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(not(gemmkit_x86_simd))]
         ForcedIsa::Fma | ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             panic!("GEMMKIT_REQUIRE_ISA: requested SIMD ISA is unavailable on this target")
         }
@@ -1321,7 +1321,7 @@ fn select_map_f32() -> MapFn<f32> {
         ),
         ForcedIsa::Auto => {}
     }
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(gemmkit_x86_simd)]
     {
         if x86_isa_detected!("avx512f") {
             return gemm_f32_avx512f_map;
@@ -1356,7 +1356,7 @@ fn select_map_f32() -> MapFn<f32> {
 fn select_map_f64() -> MapFn<f64> {
     match forced_isa() {
         ForcedIsa::Scalar => return gemm_f64_scalar_map,
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Fma => {
             assert!(
                 x86_isa_detected!("avx2") && x86_isa_detected!("fma"),
@@ -1364,7 +1364,7 @@ fn select_map_f64() -> MapFn<f64> {
             );
             return gemm_f64_fma_map;
         }
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             assert!(
                 x86_isa_detected!("avx512f"),
@@ -1372,7 +1372,7 @@ fn select_map_f64() -> MapFn<f64> {
             );
             return gemm_f64_avx512f_map;
         }
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(not(gemmkit_x86_simd))]
         ForcedIsa::Fma | ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             panic!("GEMMKIT_REQUIRE_ISA: requested SIMD ISA is unavailable on this target")
         }
@@ -1388,7 +1388,7 @@ fn select_map_f64() -> MapFn<f64> {
         ),
         ForcedIsa::Auto => {}
     }
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(gemmkit_x86_simd)]
     {
         if x86_isa_detected!("avx512f") {
             return gemm_f64_avx512f_map;

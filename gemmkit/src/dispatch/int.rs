@@ -13,9 +13,9 @@ use crate::driver;
 use crate::kernel::IntGemm;
 #[cfg(feature = "epilogue")]
 use crate::kernel::IntGemmQ;
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 use crate::kernel::IntGemmVnni;
-#[cfg(all(feature = "epilogue", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "epilogue", gemmkit_x86_simd))]
 use crate::kernel::IntGemmVnniQ;
 use crate::kernel::KernelFamily;
 #[cfg(feature = "epilogue")]
@@ -23,7 +23,7 @@ use crate::kernel::epilogue::{BiasDim, BiasSpec, Epilogue, KRequantize, QuantOut
 use crate::parallel::Parallelism;
 #[cfg(feature = "epilogue")]
 use crate::parallel::Ptr;
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 use crate::simd::Avx512Vnni;
 use crate::simd::KernelSimd;
 #[cfg(target_arch = "aarch64")]
@@ -31,7 +31,7 @@ use crate::simd::Neon;
 use crate::simd::ScalarTok;
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
 use crate::simd::Simd128;
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 use crate::simd::{Avx512F, Fma};
 use crate::special::{small_k, small_mn};
 use crate::tuning;
@@ -220,17 +220,17 @@ unsafe fn run_typed_int<Fam, S, const MR_REG: usize, const NR: usize>(
 unsafe fn gemm_i8_scalar(t: IntTask, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_typed_int::<IntGemm, ScalarTok, 4, 4>(ScalarTok, t, par, ws) }
 }
-#[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "int8", gemmkit_x86_simd))]
 unsafe fn gemm_i8_fma(t: IntTask, par: Parallelism, ws: &mut Workspace) {
     // i32 is the same width as f32 -> MR = 2*8 = 16, NR = 6, the f32 FMA tile
     unsafe { run_typed_int::<IntGemm, Fma, 2, 6>(Fma, t, par, ws) }
 }
-#[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "int8", gemmkit_x86_simd))]
 unsafe fn gemm_i8_avx512f(t: IntTask, par: Parallelism, ws: &mut Workspace) {
     // i32 is the same width as f32 -> MR = 2*16 = 32, NR = 12, the f32 AVX-512F tile
     unsafe { run_typed_int::<IntGemm, Avx512F, 2, 12>(Avx512F, t, par, ws) }
 }
-#[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "int8", gemmkit_x86_simd))]
 unsafe fn gemm_i8_avx512vnni(t: IntTask, par: Parallelism, ws: &mut Workspace) {
     // Same tile as plain AVX-512F: MR = 2*16 = 32, NR = 12 -> 24 acc + 2 A + 1 B = 27 of 32
     // ZMM. vpdpbusd dot-folds 4 depth steps x 16 lanes per instruction
@@ -283,15 +283,15 @@ unsafe fn run_packed_typed_int<Fam, S, const MR_REG: usize, const NR: usize>(
 unsafe fn gemm_i8_scalar_packed(r: IntPackedConsume, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_packed_typed_int::<IntGemm, ScalarTok, 4, 4>(ScalarTok, r, par, ws) }
 }
-#[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "int8", gemmkit_x86_simd))]
 unsafe fn gemm_i8_fma_packed(r: IntPackedConsume, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_packed_typed_int::<IntGemm, Fma, 2, 6>(Fma, r, par, ws) }
 }
-#[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "int8", gemmkit_x86_simd))]
 unsafe fn gemm_i8_avx512f_packed(r: IntPackedConsume, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_packed_typed_int::<IntGemm, Avx512F, 2, 12>(Avx512F, r, par, ws) }
 }
-#[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "int8", gemmkit_x86_simd))]
 unsafe fn gemm_i8_avx512vnni_packed(r: IntPackedConsume, par: Parallelism, ws: &mut Workspace) {
     // The buffer is k-quad-interleaved, so only the VNNI family can read it. The widen
     // small-parallel fallback would misread that layout, so the packed path never applies it
@@ -335,7 +335,7 @@ unsafe fn pack_rhs_i8_widen(
 ///
 /// # Safety
 /// As [`driver::pack_rhs_full`]
-#[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "int8", gemmkit_x86_simd))]
 #[allow(clippy::too_many_arguments)]
 unsafe fn pack_rhs_i8_vnni(
     dst: *mut i8,
@@ -401,7 +401,7 @@ const DISP_I8_SCALAR: IntDispatched = IntDispatched {
     nr: 4,
     depth_multiple: 1,
 };
-#[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "int8", gemmkit_x86_simd))]
 const DISP_I8_FMA: IntDispatched = IntDispatched {
     run: gemm_i8_fma,
     small_par_fallback: None,
@@ -411,7 +411,7 @@ const DISP_I8_FMA: IntDispatched = IntDispatched {
     nr: 6,
     depth_multiple: 1,
 };
-#[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "int8", gemmkit_x86_simd))]
 const DISP_I8_AVX512F: IntDispatched = IntDispatched {
     run: gemm_i8_avx512f,
     small_par_fallback: None,
@@ -421,7 +421,7 @@ const DISP_I8_AVX512F: IntDispatched = IntDispatched {
     nr: 12,
     depth_multiple: 1,
 };
-#[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "int8", gemmkit_x86_simd))]
 const DISP_I8_AVX512VNNI: IntDispatched = IntDispatched {
     run: gemm_i8_avx512vnni,
     small_par_fallback: None,
@@ -461,7 +461,7 @@ const DISP_I8_SIMD128: IntDispatched = IntDispatched {
 fn select_i8() -> IntDispatched {
     match forced_isa() {
         ForcedIsa::Scalar => return DISP_I8_SCALAR,
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Fma => {
             assert!(
                 x86_isa_detected!("avx2") && x86_isa_detected!("fma"),
@@ -469,7 +469,7 @@ fn select_i8() -> IntDispatched {
             );
             return DISP_I8_FMA;
         }
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Avx512F | ForcedIsa::Avx512Bf16 => {
             assert!(
                 x86_isa_detected!("avx512f"),
@@ -477,7 +477,7 @@ fn select_i8() -> IntDispatched {
             );
             return DISP_I8_AVX512F;
         }
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Avx512Vnni => {
             assert!(
                 x86_isa_detected!("avx512vnni")
@@ -487,7 +487,7 @@ fn select_i8() -> IntDispatched {
             );
             return DISP_I8_AVX512VNNI;
         }
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(not(gemmkit_x86_simd))]
         ForcedIsa::Fma | ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             panic!("GEMMKIT_REQUIRE_ISA: requested SIMD ISA is unavailable on this target")
         }
@@ -503,7 +503,7 @@ fn select_i8() -> IntDispatched {
         ),
         ForcedIsa::Auto => {}
     }
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(gemmkit_x86_simd)]
     {
         // VNNI's vpdpbusd dot kernel is a structural win over widen-and-multiply. On a small
         // parallel problem, small_par_fallback hands off to the widen kernel instead, so VNNI's
@@ -834,15 +834,15 @@ macro_rules! requant_dispatch {
         unsafe fn $w_scalar(t: RequantTask<$O>, par: Parallelism, ws: &mut Workspace) {
             unsafe { run_typed_int_requant::<IntGemmQ<$O>, ScalarTok, $O, 4, 4>(ScalarTok, t, par, ws) }
         }
-        #[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(all(feature = "int8", gemmkit_x86_simd))]
         unsafe fn $w_fma(t: RequantTask<$O>, par: Parallelism, ws: &mut Workspace) {
             unsafe { run_typed_int_requant::<IntGemmQ<$O>, Fma, $O, 2, 6>(Fma, t, par, ws) }
         }
-        #[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(all(feature = "int8", gemmkit_x86_simd))]
         unsafe fn $w_avx512f(t: RequantTask<$O>, par: Parallelism, ws: &mut Workspace) {
             unsafe { run_typed_int_requant::<IntGemmQ<$O>, Avx512F, $O, 2, 12>(Avx512F, t, par, ws) }
         }
-        #[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(all(feature = "int8", gemmkit_x86_simd))]
         unsafe fn $w_vnni(t: RequantTask<$O>, par: Parallelism, ws: &mut Workspace) {
             unsafe {
                 run_typed_int_requant::<IntGemmVnniQ<$O>, Avx512Vnni, $O, 2, 12>(
@@ -868,17 +868,17 @@ macro_rules! requant_dispatch {
             run: $w_scalar,
             small_par_fallback: None,
         };
-        #[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(all(feature = "int8", gemmkit_x86_simd))]
         const $d_fma: IntRequantDispatched<$O> = IntRequantDispatched {
             run: $w_fma,
             small_par_fallback: None,
         };
-        #[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(all(feature = "int8", gemmkit_x86_simd))]
         const $d_avx512f: IntRequantDispatched<$O> = IntRequantDispatched {
             run: $w_avx512f,
             small_par_fallback: None,
         };
-        #[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(all(feature = "int8", gemmkit_x86_simd))]
         const $d_vnni: IntRequantDispatched<$O> = IntRequantDispatched {
             run: $w_vnni,
             small_par_fallback: None,
@@ -899,7 +899,7 @@ macro_rules! requant_dispatch {
         fn $select() -> IntRequantDispatched<$O> {
             match forced_isa() {
                 ForcedIsa::Scalar => return $d_scalar,
-                #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+                #[cfg(gemmkit_x86_simd)]
                 ForcedIsa::Fma => {
                     assert!(
                         x86_isa_detected!("avx2") && x86_isa_detected!("fma"),
@@ -907,7 +907,7 @@ macro_rules! requant_dispatch {
                     );
                     return $d_fma;
                 }
-                #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+                #[cfg(gemmkit_x86_simd)]
                 ForcedIsa::Avx512F | ForcedIsa::Avx512Bf16 => {
                     assert!(
                         x86_isa_detected!("avx512f"),
@@ -915,7 +915,7 @@ macro_rules! requant_dispatch {
                     );
                     return $d_avx512f;
                 }
-                #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+                #[cfg(gemmkit_x86_simd)]
                 ForcedIsa::Avx512Vnni => {
                     assert!(
                         x86_isa_detected!("avx512vnni")
@@ -925,7 +925,7 @@ macro_rules! requant_dispatch {
                     );
                     return $d_vnni;
                 }
-                #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+                #[cfg(not(gemmkit_x86_simd))]
                 ForcedIsa::Fma
                 | ForcedIsa::Avx512F
                 | ForcedIsa::Avx512Vnni
@@ -946,7 +946,7 @@ macro_rules! requant_dispatch {
                 ),
                 ForcedIsa::Auto => {}
             }
-            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            #[cfg(gemmkit_x86_simd)]
             {
                 // VNNI dot kernel first, with the widen IntGemmQ<$O> as the small-parallel fallback
                 if x86_isa_detected!("avx512vnni")

@@ -43,10 +43,10 @@ use crate::scalar::Scalar;
 #[macro_use]
 mod complex;
 // AVX-512F ISA token, plus its VNNI and bf16 dot-product variants
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 mod avx512;
 // AVX2 + FMA ISA token
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 mod fma;
 // AArch64 NEON ISA token
 #[cfg(target_arch = "aarch64")]
@@ -57,13 +57,13 @@ mod scalar;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 pub use self::avx512::Avx512Bf16;
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 pub use self::avx512::Avx512F;
-#[cfg(all(feature = "int8", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "int8", gemmkit_x86_simd))]
 pub use self::avx512::Avx512Vnni;
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 pub use self::fma::Fma;
 #[cfg(target_arch = "aarch64")]
 pub use self::neon::Neon;
@@ -826,7 +826,7 @@ mod requant_store_tests {
 
     #[test]
     fn requant_store_matches_scalar_map() {
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         // SAFETY: each token runs only after `is_x86_feature_detected!` confirms its features
         unsafe {
             use super::{Avx512F, Avx512Vnni, Fma};

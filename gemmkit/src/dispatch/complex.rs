@@ -18,7 +18,7 @@ use crate::parallel::Parallelism;
 use crate::simd::Neon;
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
 use crate::simd::Simd128;
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 use crate::simd::{Avx512F, Fma};
 use crate::simd::{KernelSimd, ScalarTok};
 use crate::workspace::Workspace;
@@ -312,24 +312,24 @@ unsafe fn gemm_c64_scalar(ca: bool, cb: bool, t: Task<C64>, par: Parallelism, ws
 // SoA tiles size against real-lane geometry, where LANES = SimdOps<Real>::LANES and real lanes
 // are complex rows. The kernel needs 2*MR_REG*NR accumulators (re and im banks) plus 2*MR_REG
 // A-plane registers, twice a real kernel's budget for the same (MR_REG, NR)
-#[cfg(all(feature = "complex", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "complex", gemmkit_x86_simd))]
 unsafe fn gemm_c32_fma(ca: bool, cb: bool, t: Task<C32>, par: Parallelism, ws: &mut Workspace) {
     // c32 FMA: real LANES = 8, MR = 1*8 = 8 complex rows, NR = 5, for 10 accumulators plus 2
     // A and 2 B splats, 14 of 16 YMM registers. A full 16/16 tile (NR = 6) would spill
     // accumulators
     unsafe { run_complex::<C32, Fma, 1, 5>(Fma, ca, cb, t, par, ws) }
 }
-#[cfg(all(feature = "complex", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "complex", gemmkit_x86_simd))]
 unsafe fn gemm_c64_fma(ca: bool, cb: bool, t: Task<C64>, par: Parallelism, ws: &mut Workspace) {
     // c64 FMA: real LANES = 4, MR = 1*4 = 4 complex rows, NR = 5, same 14-YMM budget as c32
     unsafe { run_complex::<C64, Fma, 1, 5>(Fma, ca, cb, t, par, ws) }
 }
-#[cfg(all(feature = "complex", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "complex", gemmkit_x86_simd))]
 unsafe fn gemm_c32_avx512f(ca: bool, cb: bool, t: Task<C32>, par: Parallelism, ws: &mut Workspace) {
     // c32 AVX-512F: real LANES = 16, MR = 2*16 = 32, NR = 6 -> 24 acc + 4 A + 2 B splat = 30 ZMM
     unsafe { run_complex::<C32, Avx512F, 2, 6>(Avx512F, ca, cb, t, par, ws) }
 }
-#[cfg(all(feature = "complex", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "complex", gemmkit_x86_simd))]
 unsafe fn gemm_c64_avx512f(ca: bool, cb: bool, t: Task<C64>, par: Parallelism, ws: &mut Workspace) {
     // c64 AVX-512F: real LANES = 8, MR = 2*8 = 16, NR = 6, same 30-ZMM budget as c32
     unsafe { run_complex::<C64, Avx512F, 2, 6>(Avx512F, ca, cb, t, par, ws) }
@@ -395,11 +395,7 @@ unsafe fn gemm_c64_scalar_fused(
 ) {
     unsafe { run_complex_fused::<C64, ScalarTok, 4, 4>(ScalarTok, ca, cb, t, epi, par, ws) }
 }
-#[cfg(all(
-    feature = "complex",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "complex", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_c32_fma_fused(
     ca: bool,
     cb: bool,
@@ -410,11 +406,7 @@ unsafe fn gemm_c32_fma_fused(
 ) {
     unsafe { run_complex_fused::<C32, Fma, 1, 5>(Fma, ca, cb, t, epi, par, ws) }
 }
-#[cfg(all(
-    feature = "complex",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "complex", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_c64_fma_fused(
     ca: bool,
     cb: bool,
@@ -425,11 +417,7 @@ unsafe fn gemm_c64_fma_fused(
 ) {
     unsafe { run_complex_fused::<C64, Fma, 1, 5>(Fma, ca, cb, t, epi, par, ws) }
 }
-#[cfg(all(
-    feature = "complex",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "complex", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_c32_avx512f_fused(
     ca: bool,
     cb: bool,
@@ -440,11 +428,7 @@ unsafe fn gemm_c32_avx512f_fused(
 ) {
     unsafe { run_complex_fused::<C32, Avx512F, 2, 6>(Avx512F, ca, cb, t, epi, par, ws) }
 }
-#[cfg(all(
-    feature = "complex",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "complex", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_c64_avx512f_fused(
     ca: bool,
     cb: bool,
@@ -522,25 +506,25 @@ const CDISP_C64_SCALAR: CplxDispatched<C64> = CplxDispatched {
     #[cfg(feature = "epilogue")]
     run_fused: gemm_c64_scalar_fused,
 };
-#[cfg(all(feature = "complex", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "complex", gemmkit_x86_simd))]
 const CDISP_C32_FMA: CplxDispatched<C32> = CplxDispatched {
     run: gemm_c32_fma,
     #[cfg(feature = "epilogue")]
     run_fused: gemm_c32_fma_fused,
 };
-#[cfg(all(feature = "complex", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "complex", gemmkit_x86_simd))]
 const CDISP_C64_FMA: CplxDispatched<C64> = CplxDispatched {
     run: gemm_c64_fma,
     #[cfg(feature = "epilogue")]
     run_fused: gemm_c64_fma_fused,
 };
-#[cfg(all(feature = "complex", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "complex", gemmkit_x86_simd))]
 const CDISP_C32_AVX512F: CplxDispatched<C32> = CplxDispatched {
     run: gemm_c32_avx512f,
     #[cfg(feature = "epilogue")]
     run_fused: gemm_c32_avx512f_fused,
 };
-#[cfg(all(feature = "complex", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "complex", gemmkit_x86_simd))]
 const CDISP_C64_AVX512F: CplxDispatched<C64> = CplxDispatched {
     run: gemm_c64_avx512f,
     #[cfg(feature = "epilogue")]
@@ -585,7 +569,7 @@ const CDISP_C64_SIMD128: CplxDispatched<C64> = CplxDispatched {
 fn select_c32() -> CplxDispatched<C32> {
     match forced_isa() {
         ForcedIsa::Scalar => return CDISP_C32_SCALAR,
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Fma => {
             assert!(
                 x86_isa_detected!("avx2") && x86_isa_detected!("fma"),
@@ -593,7 +577,7 @@ fn select_c32() -> CplxDispatched<C32> {
             );
             return CDISP_C32_FMA;
         }
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             assert!(
                 x86_isa_detected!("avx512f"),
@@ -601,7 +585,7 @@ fn select_c32() -> CplxDispatched<C32> {
             );
             return CDISP_C32_AVX512F;
         }
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(not(gemmkit_x86_simd))]
         ForcedIsa::Fma | ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             panic!("GEMMKIT_REQUIRE_ISA: requested SIMD ISA is unavailable on this target")
         }
@@ -617,7 +601,7 @@ fn select_c32() -> CplxDispatched<C32> {
         ),
         ForcedIsa::Auto => {}
     }
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(gemmkit_x86_simd)]
     {
         if x86_isa_detected!("avx512f") {
             return CDISP_C32_AVX512F;
@@ -653,7 +637,7 @@ fn select_c32() -> CplxDispatched<C32> {
 fn select_c64() -> CplxDispatched<C64> {
     match forced_isa() {
         ForcedIsa::Scalar => return CDISP_C64_SCALAR,
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Fma => {
             assert!(
                 x86_isa_detected!("avx2") && x86_isa_detected!("fma"),
@@ -661,7 +645,7 @@ fn select_c64() -> CplxDispatched<C64> {
             );
             return CDISP_C64_FMA;
         }
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             assert!(
                 x86_isa_detected!("avx512f"),
@@ -669,7 +653,7 @@ fn select_c64() -> CplxDispatched<C64> {
             );
             return CDISP_C64_AVX512F;
         }
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(not(gemmkit_x86_simd))]
         ForcedIsa::Fma | ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             panic!("GEMMKIT_REQUIRE_ISA: requested SIMD ISA is unavailable on this target")
         }
@@ -685,7 +669,7 @@ fn select_c64() -> CplxDispatched<C64> {
         ),
         ForcedIsa::Auto => {}
     }
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(gemmkit_x86_simd)]
     {
         if x86_isa_detected!("avx512f") {
             return CDISP_C64_AVX512F;

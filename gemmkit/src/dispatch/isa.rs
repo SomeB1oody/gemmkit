@@ -6,13 +6,13 @@
 /// compile-time `cfg!(target_feature = ...)` check, because `is_x86_feature_detected!` itself
 /// needs `std`. A `no_std` build therefore only ever sees whatever target-features it was
 /// compiled with
-#[cfg(all(feature = "std", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "std", gemmkit_x86_simd))]
 macro_rules! x86_isa_detected {
     ($feat:tt) => {
         is_x86_feature_detected!($feat)
     };
 }
-#[cfg(all(not(feature = "std"), any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(not(feature = "std"), gemmkit_x86_simd))]
 macro_rules! x86_isa_detected {
     ($feat:tt) => {
         cfg!(target_feature = $feat)

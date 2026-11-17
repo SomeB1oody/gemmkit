@@ -16,9 +16,9 @@ use super::{
     GemmScalar, PackedConsume, Task, orient_transpose, small_mn_eligible, small_mn_pack_eligible,
 };
 use crate::driver::{self, alpha_status, beta_status};
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 use crate::kernel::Bf16DotGemm;
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 use crate::kernel::Bf16DotGemmF32;
 use crate::kernel::KernelFamily;
 use crate::kernel::MixedGemmF32;
@@ -28,14 +28,14 @@ use crate::kernel::epilogue::{Epilogue, Identity};
 use crate::kernel::{AlphaStatus, BetaStatus, MixedGemm};
 use crate::parallel::Parallelism;
 use crate::scalar::NarrowFloat;
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 use crate::simd::Avx512Bf16;
 #[cfg(target_arch = "aarch64")]
 use crate::simd::Neon;
 use crate::simd::ScalarTok;
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
 use crate::simd::Simd128;
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(gemmkit_x86_simd)]
 use crate::simd::{Avx512F, Fma};
 use crate::simd::{KernelSimd, SimdOps};
 use crate::special::{gemv, small_k, small_mn};
@@ -89,7 +89,7 @@ trait DeepKTwin: KernelFamily {
 impl<N: NarrowFloat> DeepKTwin for MixedGemm<N> {
     type Twin = MixedGemmF32<N>;
 }
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 impl DeepKTwin for Bf16DotGemm {
     type Twin = Bf16DotGemmF32;
 }
@@ -626,48 +626,48 @@ unsafe fn gemm_bf16_scalar_packed(r: PackedConsume<bf16>, par: Parallelism, ws: 
         run_packed_typed_mixed::<bf16, MixedGemm<bf16>, ScalarTok, 4, 4>(ScalarTok, r, par, ws)
     }
 }
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 unsafe fn gemm_f16_fma(t: Task<f16>, par: Parallelism, ws: &mut Workspace) {
     // f32 accumulator: MR = 2*8 = 16, NR = 6, the f32 FMA tile
     unsafe { run_typed_mixed::<f16, MixedGemm<f16>, Fma, 2, 6>(Fma, t, par, ws) }
 }
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 unsafe fn gemm_bf16_fma(t: Task<bf16>, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_typed_mixed::<bf16, MixedGemm<bf16>, Fma, 2, 6>(Fma, t, par, ws) }
 }
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 unsafe fn gemm_f16_fma_packed(r: PackedConsume<f16>, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_packed_typed_mixed::<f16, MixedGemm<f16>, Fma, 2, 6>(Fma, r, par, ws) }
 }
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 unsafe fn gemm_bf16_fma_packed(r: PackedConsume<bf16>, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_packed_typed_mixed::<bf16, MixedGemm<bf16>, Fma, 2, 6>(Fma, r, par, ws) }
 }
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 unsafe fn gemm_f16_avx512f(t: Task<f16>, par: Parallelism, ws: &mut Workspace) {
     // f32 accumulator: MR = 2*16 = 32, NR = 12, the f32 AVX-512F tile
     unsafe { run_typed_mixed::<f16, MixedGemm<f16>, Avx512F, 2, 12>(Avx512F, t, par, ws) }
 }
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 unsafe fn gemm_bf16_avx512f(t: Task<bf16>, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_typed_mixed::<bf16, MixedGemm<bf16>, Avx512F, 2, 12>(Avx512F, t, par, ws) }
 }
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 unsafe fn gemm_f16_avx512f_packed(r: PackedConsume<f16>, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_packed_typed_mixed::<f16, MixedGemm<f16>, Avx512F, 2, 12>(Avx512F, r, par, ws) }
 }
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 unsafe fn gemm_bf16_avx512f_packed(r: PackedConsume<bf16>, par: Parallelism, ws: &mut Workspace) {
     unsafe { run_packed_typed_mixed::<bf16, MixedGemm<bf16>, Avx512F, 2, 12>(Avx512F, r, par, ws) }
 }
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 unsafe fn gemm_bf16_avx512bf16(t: Task<bf16>, par: Parallelism, ws: &mut Workspace) {
     // bf16 dot: f32 accumulator, same tile as plain AVX-512F (MR = 2*16 = 32, NR = 12). The
     // Bf16DotGemm family swaps in the vdpbf16ps pack and inner loop. The shared
     // run_typed_mixed still routes small_mn and small_k through MixedGemm<bf16>
     unsafe { run_typed_mixed::<bf16, Bf16DotGemm, Avx512Bf16, 2, 12>(Avx512Bf16, t, par, ws) }
 }
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 unsafe fn gemm_bf16_avx512bf16_packed(
     r: PackedConsume<bf16>,
     par: Parallelism,
@@ -736,11 +736,7 @@ unsafe fn gemm_bf16_scalar_fused(
         run_typed_mixed_fused::<bf16, MixedGemm<bf16>, ScalarTok, 4, 4>(ScalarTok, t, epi, par, ws)
     }
 }
-#[cfg(all(
-    feature = "half",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "half", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f16_fma_fused(
     t: Task<f16>,
     epi: FusedEpi<f16>,
@@ -749,11 +745,7 @@ unsafe fn gemm_f16_fma_fused(
 ) {
     unsafe { run_typed_mixed_fused::<f16, MixedGemm<f16>, Fma, 2, 6>(Fma, t, epi, par, ws) }
 }
-#[cfg(all(
-    feature = "half",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "half", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_bf16_fma_fused(
     t: Task<bf16>,
     epi: FusedEpi<bf16>,
@@ -762,11 +754,7 @@ unsafe fn gemm_bf16_fma_fused(
 ) {
     unsafe { run_typed_mixed_fused::<bf16, MixedGemm<bf16>, Fma, 2, 6>(Fma, t, epi, par, ws) }
 }
-#[cfg(all(
-    feature = "half",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "half", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f16_avx512f_fused(
     t: Task<f16>,
     epi: FusedEpi<f16>,
@@ -777,11 +765,7 @@ unsafe fn gemm_f16_avx512f_fused(
         run_typed_mixed_fused::<f16, MixedGemm<f16>, Avx512F, 2, 12>(Avx512F, t, epi, par, ws)
     }
 }
-#[cfg(all(
-    feature = "half",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "half", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_bf16_avx512f_fused(
     t: Task<bf16>,
     epi: FusedEpi<bf16>,
@@ -792,11 +776,7 @@ unsafe fn gemm_bf16_avx512f_fused(
         run_typed_mixed_fused::<bf16, MixedGemm<bf16>, Avx512F, 2, 12>(Avx512F, t, epi, par, ws)
     }
 }
-#[cfg(all(
-    feature = "half",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "half", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_bf16_avx512bf16_fused(
     t: Task<bf16>,
     epi: FusedEpi<bf16>,
@@ -888,11 +868,7 @@ unsafe fn gemm_bf16_scalar_packed_fused(
         )
     }
 }
-#[cfg(all(
-    feature = "half",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "half", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f16_fma_packed_fused(
     r: PackedConsume<f16>,
     epi: FusedEpi<f16>,
@@ -901,11 +877,7 @@ unsafe fn gemm_f16_fma_packed_fused(
 ) {
     unsafe { run_typed_mixed_packed_fused::<f16, MixedGemm<f16>, Fma, 2, 6>(Fma, r, epi, par, ws) }
 }
-#[cfg(all(
-    feature = "half",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "half", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_bf16_fma_packed_fused(
     r: PackedConsume<bf16>,
     epi: FusedEpi<bf16>,
@@ -916,11 +888,7 @@ unsafe fn gemm_bf16_fma_packed_fused(
         run_typed_mixed_packed_fused::<bf16, MixedGemm<bf16>, Fma, 2, 6>(Fma, r, epi, par, ws)
     }
 }
-#[cfg(all(
-    feature = "half",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "half", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_f16_avx512f_packed_fused(
     r: PackedConsume<f16>,
     epi: FusedEpi<f16>,
@@ -933,11 +901,7 @@ unsafe fn gemm_f16_avx512f_packed_fused(
         )
     }
 }
-#[cfg(all(
-    feature = "half",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "half", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_bf16_avx512f_packed_fused(
     r: PackedConsume<bf16>,
     epi: FusedEpi<bf16>,
@@ -950,11 +914,7 @@ unsafe fn gemm_bf16_avx512f_packed_fused(
         )
     }
 }
-#[cfg(all(
-    feature = "half",
-    feature = "epilogue",
-    any(target_arch = "x86", target_arch = "x86_64")
-))]
+#[cfg(all(feature = "half", feature = "epilogue", gemmkit_x86_simd))]
 unsafe fn gemm_bf16_avx512bf16_packed_fused(
     r: PackedConsume<bf16>,
     epi: FusedEpi<bf16>,
@@ -1049,7 +1009,7 @@ const DISP_BF16_SCALAR: Dispatched<bf16> = Dispatched {
     depth_multiple: 1,
 };
 
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 const DISP_F16_FMA: Dispatched<f16> = Dispatched {
     run: gemm_f16_fma,
     run_packed: gemm_f16_fma_packed,
@@ -1061,7 +1021,7 @@ const DISP_F16_FMA: Dispatched<f16> = Dispatched {
     nr: 6,
     depth_multiple: 1,
 };
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 const DISP_BF16_FMA: Dispatched<bf16> = Dispatched {
     run: gemm_bf16_fma,
     run_packed: gemm_bf16_fma_packed,
@@ -1074,7 +1034,7 @@ const DISP_BF16_FMA: Dispatched<bf16> = Dispatched {
     depth_multiple: 1,
 };
 
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 const DISP_F16_AVX512F: Dispatched<f16> = Dispatched {
     run: gemm_f16_avx512f,
     run_packed: gemm_f16_avx512f_packed,
@@ -1086,7 +1046,7 @@ const DISP_F16_AVX512F: Dispatched<f16> = Dispatched {
     nr: 12,
     depth_multiple: 1,
 };
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 const DISP_BF16_AVX512F: Dispatched<bf16> = Dispatched {
     run: gemm_bf16_avx512f,
     run_packed: gemm_bf16_avx512f_packed,
@@ -1098,7 +1058,7 @@ const DISP_BF16_AVX512F: Dispatched<bf16> = Dispatched {
     nr: 12,
     depth_multiple: 1,
 };
-#[cfg(all(feature = "half", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(feature = "half", gemmkit_x86_simd))]
 const DISP_BF16_AVX512BF16: Dispatched<bf16> = Dispatched {
     run: gemm_bf16_avx512bf16,
     run_packed: gemm_bf16_avx512bf16_packed,
@@ -1171,7 +1131,7 @@ const DISP_BF16_SIMD128: Dispatched<bf16> = Dispatched {
 fn select_f16() -> Dispatched<f16> {
     match forced_isa() {
         ForcedIsa::Scalar => return DISP_F16_SCALAR,
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Fma => {
             assert!(
                 x86_isa_detected!("avx2") && x86_isa_detected!("fma") && x86_isa_detected!("f16c"),
@@ -1179,7 +1139,7 @@ fn select_f16() -> Dispatched<f16> {
             );
             return DISP_F16_FMA;
         }
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             assert!(
                 x86_isa_detected!("avx512f"),
@@ -1187,7 +1147,7 @@ fn select_f16() -> Dispatched<f16> {
             );
             return DISP_F16_AVX512F;
         }
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(not(gemmkit_x86_simd))]
         ForcedIsa::Fma | ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             panic!("GEMMKIT_REQUIRE_ISA: requested SIMD ISA is unavailable on this target")
         }
@@ -1203,7 +1163,7 @@ fn select_f16() -> Dispatched<f16> {
         ),
         ForcedIsa::Auto => {}
     }
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(gemmkit_x86_simd)]
     {
         if x86_isa_detected!("avx512f") {
             return DISP_F16_AVX512F;
@@ -1243,7 +1203,7 @@ fn select_f16() -> Dispatched<f16> {
 fn select_bf16() -> Dispatched<bf16> {
     match forced_isa() {
         ForcedIsa::Scalar => return DISP_BF16_SCALAR,
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Fma => {
             assert!(
                 x86_isa_detected!("avx2") && x86_isa_detected!("fma"),
@@ -1251,7 +1211,7 @@ fn select_bf16() -> Dispatched<bf16> {
             );
             return DISP_BF16_FMA;
         }
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni => {
             assert!(
                 x86_isa_detected!("avx512f"),
@@ -1259,7 +1219,7 @@ fn select_bf16() -> Dispatched<bf16> {
             );
             return DISP_BF16_AVX512F;
         }
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(gemmkit_x86_simd)]
         ForcedIsa::Avx512Bf16 => {
             assert!(
                 x86_isa_detected!("avx512bf16") && x86_isa_detected!("avx512f"),
@@ -1267,7 +1227,7 @@ fn select_bf16() -> Dispatched<bf16> {
             );
             return DISP_BF16_AVX512BF16;
         }
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(not(gemmkit_x86_simd))]
         ForcedIsa::Fma | ForcedIsa::Avx512F | ForcedIsa::Avx512Vnni | ForcedIsa::Avx512Bf16 => {
             panic!("GEMMKIT_REQUIRE_ISA: requested SIMD ISA is unavailable on this target")
         }
@@ -1283,7 +1243,7 @@ fn select_bf16() -> Dispatched<bf16> {
         ),
         ForcedIsa::Auto => {}
     }
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(gemmkit_x86_simd)]
     {
         // bf16 dot kernel first: vdpbf16ps is a structural win over the plain AVX-512F widen path
         if x86_isa_detected!("avx512bf16") && x86_isa_detected!("avx512f") {
@@ -1414,7 +1374,7 @@ impl GemmScalar for bf16 {
             // The dot kernel packs k-pair-interleaved. Pack through its own family so the
             // prepacked layout matches what the consuming call reads. Detected via the
             // depth multiple, which is > 1 only for the bf16 dot descriptor
-            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            #[cfg(gemmkit_x86_simd)]
             if dispatched_bf16().depth_multiple > 1 {
                 driver::pack_rhs_full::<Bf16DotGemm>(dst, b, rsb, csb, k, n, kc, nc, nr);
                 return;
