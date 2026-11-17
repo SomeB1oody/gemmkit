@@ -1,4 +1,4 @@
-[简体中文](https://github.com/SomeB1oody/gemmkit/blob/master/gemmkit-faer/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/master/gemmkit-faer/README.md)
+[简体中文](https://github.com/SomeB1oody/gemmkit/blob/main/gemmkit-faer/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/main/gemmkit-faer/README.md)
 
 # gemmkit-faer
 
@@ -85,4 +85,4 @@ Rust 1.89。
 
 ## 许可证
 
-采用 [MIT](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-MIT) 或 [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-APACHE) 双许可，由你任选其一。
+采用 [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT) 或 [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE) 双许可，由你任选其一。

@@ -1,4 +1,4 @@
-[简体中文](https://github.com/SomeB1oody/gemmkit/blob/master/gemmkit/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/master/gemmkit/README.md)
+[简体中文](https://github.com/SomeB1oody/gemmkit/blob/main/gemmkit/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/main/gemmkit/README.md)
 
 # gemmkit
 
@@ -133,7 +133,7 @@ between releases.
   binary.
 
 For the engine design, see
-[ARCHITECTURE.md](https://github.com/SomeB1oody/gemmkit/blob/master/ARCHITECTURE.md).
+[ARCHITECTURE.md](https://github.com/SomeB1oody/gemmkit/blob/main/ARCHITECTURE.md).
 
 ## Minimum supported Rust version
 
@@ -141,6 +141,6 @@ gemmkit requires Rust 1.89 or newer.
 
 ## License
 
-Licensed under either of [MIT](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-MIT)
-or [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-APACHE),
+Licensed under either of [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT)
+or [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE),
 at your option.

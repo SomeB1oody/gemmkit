@@ -15,7 +15,7 @@ built the same way. The `*_unchecked` tier trusts the caller's own invariants an
 accepts layouts the safe tier cannot express. Constrained deployments get a core that
 builds `#![no_std]` with zero mandatory dependencies, down to wasm32 with compile-time
 SIMD. Everything else in this chapter follows from 4 design tenets.
-[ARCHITECTURE.md](https://github.com/SomeB1oody/gemmkit/blob/master/ARCHITECTURE.md)
+[ARCHITECTURE.md](https://github.com/SomeB1oody/gemmkit/blob/main/ARCHITECTURE.md)
 states them compactly under "Goals and constraints". This chapter expands each one with
 the reasoning behind it.
 

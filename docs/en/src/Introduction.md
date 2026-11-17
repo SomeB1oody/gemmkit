@@ -24,7 +24,7 @@ The **adapter guides** show how to drive the engine straight from `ndarray`, `na
 
 The **gemmkit-tune guide** explains the autotuner. It covers how to run the autotuner on a deployment machine, what the emitted profile contains, and how the sweep behind it works.
 
-The **architecture chapter** walks through the inside of the engine, layer by layer. It covers how a call travels from the public API down to the microkernel, and how instruction sets and element types stay pluggable without macros. It also covers how blocking is derived from the cache hierarchy, and how the whole thing is tested. It is a more detailed, more approachable companion to the compact [ARCHITECTURE.md](https://github.com/SomeB1oody/gemmkit/blob/master/ARCHITECTURE.md) in the repository, written to be read front to back.
+The **architecture chapter** walks through the inside of the engine, layer by layer. It covers how a call travels from the public API down to the microkernel, and how instruction sets and element types stay pluggable without macros. It also covers how blocking is derived from the cache hierarchy, and how the whole thing is tested. It is a more detailed, more approachable companion to the compact [ARCHITECTURE.md](https://github.com/SomeB1oody/gemmkit/blob/main/ARCHITECTURE.md) in the repository, written to be read front to back.
 
 ## How to read it
 
@@ -38,6 +38,6 @@ If you are curious how the engine works, or you plan to contribute, the architec
 
 Code examples target Rust edition 2024 and the workspace MSRV of 1.89. Examples that need an optional Cargo feature say so where they appear. Repository paths like `gemmkit/src/driver.rs` are relative to the [repository root](https://github.com/SomeB1oody/gemmkit).
 
-Related resources include the [API reference](https://docs.rs/gemmkit), the [CHANGELOG](https://github.com/SomeB1oody/gemmkit/blob/master/CHANGELOG.md), and the crates on crates.io: [gemmkit](https://crates.io/crates/gemmkit), [gemmkit-ndarray](https://crates.io/crates/gemmkit-ndarray), [gemmkit-nalgebra](https://crates.io/crates/gemmkit-nalgebra), [gemmkit-faer](https://crates.io/crates/gemmkit-faer), [gemmkit-tune](https://crates.io/crates/gemmkit-tune).
+Related resources include the [API reference](https://docs.rs/gemmkit), the [CHANGELOG](https://github.com/SomeB1oody/gemmkit/blob/main/CHANGELOG.md), and the crates on crates.io: [gemmkit](https://crates.io/crates/gemmkit), [gemmkit-ndarray](https://crates.io/crates/gemmkit-ndarray), [gemmkit-nalgebra](https://crates.io/crates/gemmkit-nalgebra), [gemmkit-faer](https://crates.io/crates/gemmkit-faer), [gemmkit-tune](https://crates.io/crates/gemmkit-tune).
 
 本书也有[简体中文版](https://someb1oody.github.io/gemmkit/zh-Hans/)。

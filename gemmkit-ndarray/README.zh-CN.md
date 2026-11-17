@@ -1,4 +1,4 @@
-[简体中文](https://github.com/SomeB1oody/gemmkit/blob/master/gemmkit-ndarray/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/master/gemmkit-ndarray/README.md)
+[简体中文](https://github.com/SomeB1oody/gemmkit/blob/main/gemmkit-ndarray/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/main/gemmkit-ndarray/README.md)
 
 # gemmkit-ndarray
 
@@ -91,7 +91,7 @@ ndarray 的三维数组（`Ix3`，批次维为 0 轴）。
 
 ## 许可证
 
-采用 [MIT](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-MIT) 或 [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-APACHE) 双许可，由你任选其一。
+采用 [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT) 或 [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE) 双许可，由你任选其一。
 
 ## 最低支持的 Rust 版本
 

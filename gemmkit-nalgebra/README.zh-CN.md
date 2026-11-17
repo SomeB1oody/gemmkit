@@ -1,4 +1,4 @@
-[简体中文](https://github.com/SomeB1oody/gemmkit/blob/master/gemmkit-nalgebra/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/master/gemmkit-nalgebra/README.md)
+[简体中文](https://github.com/SomeB1oody/gemmkit/blob/main/gemmkit-nalgebra/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/main/gemmkit-nalgebra/README.md)
 
 # gemmkit-nalgebra
 
@@ -94,8 +94,8 @@ nalgebra 矩阵读出每种类型，因此列主序（nalgebra 的自然布局�
 
 ## 许可证
 
-采用 [MIT](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-MIT) 或
-[Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-APACHE) 双许可，
+采用 [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT) 或
+[Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE) 双许可，
 由你任选其一。
 
 ## 最低支持的 Rust 版本

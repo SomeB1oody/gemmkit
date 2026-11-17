@@ -1,4 +1,4 @@
-[简体中文](https://github.com/SomeB1oody/gemmkit/blob/master/gemmkit/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/master/gemmkit/README.md)
+[简体中文](https://github.com/SomeB1oody/gemmkit/blob/main/gemmkit/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/main/gemmkit/README.md)
 
 # gemmkit
 
@@ -119,7 +119,7 @@ setter，再次是 `GEMMKIT_*` 环境变量，最后是编译期默认值。
 - [gemmkit-tune](https://crates.io/crates/gemmkit-tune)：安装期自动调优器程序。
 
 引擎的设计细节参见
-[ARCHITECTURE.md](https://github.com/SomeB1oody/gemmkit/blob/master/ARCHITECTURE.md)。
+[ARCHITECTURE.md](https://github.com/SomeB1oody/gemmkit/blob/main/ARCHITECTURE.md)。
 
 ## 最低支持的 Rust 版本
 
@@ -127,6 +127,6 @@ gemmkit 需要 Rust 1.89 或更新版本。
 
 ## 许可协议
 
-采用 [MIT](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-MIT) 或
-[Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-APACHE)
+采用 [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT) 或
+[Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE)
 双许可，由你任选其一。

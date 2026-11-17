@@ -1,4 +1,4 @@
-[简体中文](https://github.com/SomeB1oody/gemmkit/blob/master/gemmkit-tune/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/master/gemmkit-tune/README.md)
+[简体中文](https://github.com/SomeB1oody/gemmkit/blob/main/gemmkit-tune/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/main/gemmkit-tune/README.md)
 
 # gemmkit-tune
 
@@ -78,8 +78,8 @@ element type can be probed.
 ## License
 
 Licensed under either of
-[MIT](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-MIT) or
-[Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-APACHE), at your
+[MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT) or
+[Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE), at your
 option.
 
 Minimum supported Rust version: 1.89.

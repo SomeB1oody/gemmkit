@@ -1,4 +1,4 @@
-[简体中文](https://github.com/SomeB1oody/gemmkit/blob/master/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/master/README.md)
+[简体中文](https://github.com/SomeB1oody/gemmkit/blob/main/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/main/README.md)
 
 # gemmkit
 
@@ -105,13 +105,13 @@ fn main() {
 - [gemmkit 指南](https://someb1oody.github.io/gemmkit/zh-Hans/)：完整的指南书
   （使用指南、适配器指南以及深入的架构说明）
 - API 参考：[docs.rs/gemmkit](https://docs.rs/gemmkit)
-- [ARCHITECTURE.md](https://github.com/SomeB1oody/gemmkit/blob/master/ARCHITECTURE.md)：内部设计与扩展接缝
-- [CHANGELOG.md](https://github.com/SomeB1oody/gemmkit/blob/master/CHANGELOG.md)：发布说明
+- [ARCHITECTURE.md](https://github.com/SomeB1oody/gemmkit/blob/main/ARCHITECTURE.md)：内部设计与扩展接缝
+- [CHANGELOG.md](https://github.com/SomeB1oody/gemmkit/blob/main/CHANGELOG.md)：发布说明
 
 ## 许可协议
 
-采用 [MIT](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-MIT) 或
-[Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-APACHE)
+采用 [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT) 或
+[Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE)
 双许可，由你任选其一。
 
 最低支持的 Rust 版本：1.89（edition 2024）。

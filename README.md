@@ -1,4 +1,4 @@
-[简体中文](https://github.com/SomeB1oody/gemmkit/blob/master/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/master/README.md)
+[简体中文](https://github.com/SomeB1oody/gemmkit/blob/main/README.zh-CN.md) | [English](https://github.com/SomeB1oody/gemmkit/blob/main/README.md)
 
 # gemmkit
 
@@ -109,13 +109,13 @@ With `std` off, the crate is `no_std`. `parallel` implies `std`.
 - The [gemmkit Guide](https://someb1oody.github.io/gemmkit/en/): the full book
   (user guide, adapter guides, and an in-depth architecture walkthrough)
 - API reference: [docs.rs/gemmkit](https://docs.rs/gemmkit)
-- [ARCHITECTURE.md](https://github.com/SomeB1oody/gemmkit/blob/master/ARCHITECTURE.md): the internal design and extension seams
-- [CHANGELOG.md](https://github.com/SomeB1oody/gemmkit/blob/master/CHANGELOG.md): release notes
+- [ARCHITECTURE.md](https://github.com/SomeB1oody/gemmkit/blob/main/ARCHITECTURE.md): the internal design and extension seams
+- [CHANGELOG.md](https://github.com/SomeB1oody/gemmkit/blob/main/CHANGELOG.md): release notes
 
 ## License
 
-Licensed under either of [MIT](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-MIT)
-or [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/master/LICENSE-APACHE)
+Licensed under either of [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT)
+or [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE)
 at your option.
 
 Minimum supported Rust version: 1.89 (edition 2024).
