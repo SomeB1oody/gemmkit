@@ -2,13 +2,19 @@
 
 # gemmkit-faer
 
-[![crates.io](https://img.shields.io/crates/v/gemmkit-faer.svg)](https://crates.io/crates/gemmkit-faer) [![docs.rs](https://img.shields.io/docsrs/gemmkit-faer)](https://docs.rs/gemmkit-faer)
+[![CI](https://github.com/SomeB1oody/gemmkit/actions/workflows/ci.yml/badge.svg)](https://github.com/SomeB1oody/gemmkit/actions/workflows/ci.yml)
+![faer](https://img.shields.io/badge/faer-0.24-blue)
+![MSRV](https://img.shields.io/badge/Rust-1.89+-blue)
 
-Zero-copy [faer](https://crates.io/crates/faer) adapter for the [gemmkit](https://crates.io/crates/gemmkit) GEMM engine. It accepts faer's view types: `MatRef<'_, T>` for the inputs and `MatMut<'_, T>` for the output. Each entry reads the data pointer and the element-unit `isize` row and column strides straight out of the view. It then forwards them to gemmkit's raw engine. faer's column-major layout, transposed views, sub-matrices, and reversed (negative-stride) views therefore all work without copying.
+Zero-copy adapter over [faer](https://crates.io/crates/faer) for the [gemmkit](https://crates.io/crates/gemmkit) GEMM engine.
+Each entry accepts faer's view types: `MatRef<'_, T>` for the inputs and `MatMut<'_, T>` for the output.
+Column-major (faer's natural layout), transposed, sub-matrix, and reversed (negative-stride) views all work without copying.
 
-The entry points mirror the core gemmkit surface. This includes the feature-gated element families (`half`, `complex`, `int8`) and the fused epilogue entries (`epilogue`). faer has no rank-3 array type. Batched GEMM (`gemm_batched`) instead takes the batch as a slice of per-element `(A, B)` `MatRef` inputs, paired with a slice of `&mut C` `MatMut` outputs. This runs over gemmkit's pointer-array batched engine. Each element in the batch may have its own shape.
+Beyond `gemm` and `dot`, gemmkit-faer provides:
 
-A step-by-step guide for this adapter lives in the [gemmkit Guide](https://someb1oody.github.io/gemmkit/en/gemmkit-faer/Using_gemmkit_with_faer.html).
+- Prepacked operands
+- Batched GEMM (`gemm_batched`) over a slice of `(A, B)` `MatRef` inputs and a slice of `MatMut` outputs.
+- Fused epilogues (`epilogue` feature)
 
 ## Usage
 
@@ -30,35 +36,22 @@ fn main() {
 }
 ```
 
-`dot` returns `A*B` in a fresh column-major `Mat`. For the general update `C <- alpha*A*B + beta*C` in place, use `gemm(alpha, a, b, beta, c, par)`, where `par` is a `gemmkit_faer::Parallelism`. `gemm_with` runs the same call against a caller-owned `gemmkit_faer::Workspace`. The element type `T` is `f32` or `f64`, plus `f16` and `bf16` under `half`.
-
-Beyond `gemm` and `dot`, the crate exposes:
-
-- Prepacked-operand reuse: `prepack_rhs` / `prepack_lhs` produce a reusable handle consumed by `gemm_packed_b` / `gemm_packed_a` for fixed-weight loops.
-- Complex (`complex` feature): `gemm_cplx` / `dot_cplx` over faer's `c32` / `c64`, with optional per-operand conjugation.
-- Integer (`int8` feature): `gemm_i8` / `dot_i8` take `i8` inputs and accumulate into an `i32` output.
-- Fused epilogue (`epilogue` feature): `gemm_fused` computes `C <- act(alpha*A*B + beta*C + bias)` in one pass. `gemm_map` applies a user closure to each output element (`f32` / `f64`). `gemm_i8_requant` and `gemm_i8_requant_u8` requantize the `i8` result (with `int8`). `gemm_cplx_fused` adds a bias to a complex result (with `complex`). The prepacked entries have fused twins as well.
-
-Each entry has a `_with` variant that reuses a caller-owned `Workspace`. See the [API docs](https://docs.rs/gemmkit-faer) for the complete list of signatures.
+`dot` returns `A*B` in a fresh matrix. `gemm(alpha, a, b, beta, c, par)` computes `C <- alpha*A*B + beta*C` in place.
 
 ## Feature flags
 
-Every feature forwards to the same-named `gemmkit` feature.
+Each flag forwards to the same-named `gemmkit` feature.
 
 | Feature | Default | Effect |
 | --- | --- | --- |
-| `parallel` | Yes | rayon-based parallelism. |
-| `wasm_threads` | No | Threading on `wasm32-wasip1-threads`. Implies `parallel`. |
-| `half` | No | `f16` and `bf16` element types, accumulated in `f32`. |
-| `complex` | No | `c32` and `c64` element types. |
-| `int8` | No | `i8` inputs into an `i32` output. |
-| `epilogue` | No | The fused bias/activation, requantization, and per-element map entries. |
+| `parallel` | Yes | rayon multithreading. |
+| `wasm_threads` | No | rayon parallelism on the `wasm32-wasip1-threads` target (implies `parallel`). |
+| `complex` | No | `c32`/`c64` complex GEMM with optional conjugation of A or B. |
+| `half` | No | `f16`/`bf16` mixed-precision GEMM with `f32` accumulation. |
+| `int8` | No | `i8` to `i32` integer GEMM. |
+| `epilogue` | No | Fused epilogues. |
 
 ## Supported element types
-
-The real `f32` and `f64` paths are always built. The features above gate the rest.
-The adapter reads `T` straight out of faer's view. Every type below works in
-faer's native `c32` / `c64` and `f16` / `bf16` spellings without conversion.
 
 | Element type | Feature | Computes | Entry points |
 | --- | --- | --- | --- |
@@ -66,24 +59,21 @@ faer's native `c32` / `c64` and `f16` / `bf16` spellings without conversion.
 | `f16`, `bf16` | `half` | same, output type in, `f32` accumulate | `gemm`, `dot`, `gemm_fused` |
 | `i8` | `int8` | `i8 * i8 -> i32` | `gemm_i8`, `dot_i8` |
 | `i8` (requantized) | `int8` + `epilogue` | `i8 * i8 ->` `i8` or `u8` | `gemm_i8_requant`, `gemm_i8_requant_u8` |
-| `c32`, `c64` | `complex` | same, optional `conj(A)` / `conj(B)` | `gemm_cplx`, `dot_cplx`, `gemm_cplx_fused` |
+| `c32`, `c64` | `complex` | same, optional `conj(A)` / `conj(B)` | `gemm_cplx`, `dot_cplx` |
+| `c32`, `c64` (fused) | `complex` + `epilogue` | same, plus a fused bias (no activation) | `gemm_cplx_fused` |
 
-Each entry also has a `_with` variant that reuses a caller-owned `Workspace`. The
-prepacked (`gemm_packed_a` / `gemm_packed_b`) and batched (`gemm_batched`) paths carry
-the same element types.
+## Documentation
+
+- [`gemmkit-faer` Guide](https://someb1oody.github.io/gemmkit/en/gemmkit-faer/Using_gemmkit_with_faer.html)
+- [docs.rs API reference](https://docs.rs/gemmkit-faer)
 
 ## Related crates
 
-- [gemmkit](https://crates.io/crates/gemmkit): the core engine. All algorithmic documentation (ISA dispatch, cache blocking, packing, and numeric semantics) lives there and on its [docs.rs](https://docs.rs/gemmkit) page.
-- [gemmkit-ndarray](https://crates.io/crates/gemmkit-ndarray) and [gemmkit-nalgebra](https://crates.io/crates/gemmkit-nalgebra): sibling zero-copy adapters for other matrix libraries.
-- [gemmkit-tune](https://crates.io/crates/gemmkit-tune): install-time autotuner binary that emits a `GEMMKIT_*` environment profile for the target machine.
-
-This adapter targets faer 0.24.
-
-## Minimum supported Rust version
-
-Rust 1.89.
+- [gemmkit](https://crates.io/crates/gemmkit): the core GEMM engine.
+- [gemmkit-ndarray](https://crates.io/crates/gemmkit-ndarray): zero-copy adapter over `ndarray` matrix views.
+- [gemmkit-nalgebra](https://crates.io/crates/gemmkit-nalgebra): zero-copy adapter over `nalgebra` matrix views.
+- [gemmkit-tune](https://crates.io/crates/gemmkit-tune): install-time autotuner binary.
 
 ## License
 
-Licensed under either of [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT) or [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE), at your option.
+Licensed under either of [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT) or [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE).
