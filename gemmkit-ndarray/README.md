@@ -2,13 +2,19 @@
 
 # gemmkit-ndarray
 
-[![crates.io](https://img.shields.io/crates/v/gemmkit-ndarray.svg)](https://crates.io/crates/gemmkit-ndarray) [![docs.rs](https://img.shields.io/docsrs/gemmkit-ndarray)](https://docs.rs/gemmkit-ndarray)
+[![CI](https://github.com/SomeB1oody/gemmkit/actions/workflows/ci.yml/badge.svg)](https://github.com/SomeB1oody/gemmkit/actions/workflows/ci.yml)
+![ndarray](https://img.shields.io/badge/ndarray-0.17.1+-blue)
+![MSRV](https://img.shields.io/badge/Rust-1.89+-blue)
 
-Zero-copy [`ndarray`](https://crates.io/crates/ndarray) adapter for the [`gemmkit`](https://crates.io/crates/gemmkit) GEMM engine. Each entry accepts `&ArrayBase<S, Ix2>` for any storage `S: Data`, so both `ArrayView2` and `&Array2` work. Each entry reads the pointer and strides straight out of the array and forwards them to gemmkit's engine. C-order, F-order, general-stride, and reversed (negative-stride) views therefore all work without copying. The output `&mut ArrayBase<SC, Ix2>` may have any layout too.
+Zero-copy adapter over [ndarray](https://crates.io/crates/ndarray) for the [gemmkit](https://crates.io/crates/gemmkit) GEMM engine.
+Each entry accepts `&ArrayBase<S, Ix2>` for any storage `S: Data`, so both `ArrayView2` and `&Array2` work.
+C-order, F-order, general-stride, and reversed (negative-stride) views all work without copying.
 
-The adapter mirrors the full core surface. This includes real `f32` / `f64` (plus `f16` / `bf16` under `half`), complex numbers under `complex`, and `i8 -> i32` under `int8`. It also includes the fused-epilogue entries under `epilogue`: bias, activation, `i8` / `u8` requantization, and a user per-element map. It covers the prepacked-operand reuse path too (`prepack_lhs` / `prepack_rhs`). This adapter is the only one with a batched GEMM entry, mapped onto ndarray's rank-3 array type (`Ix3`, batch on axis 0). See the [API documentation](https://docs.rs/gemmkit-ndarray) for the full list of entry points.
+Beyond `gemm` and `dot`, gemmkit-ndarray provides:
 
-A step-by-step guide for this adapter lives in the [gemmkit Guide](https://someb1oody.github.io/gemmkit/en/gemmkit-ndarray/Using_gemmkit_with_ndarray.html).
+- Prepacked operands
+- Batched GEMM (`gemm_batched`) over ndarray's rank-3 array (`Ix3`, batch on axis 0).
+- Fused epilogues (`epilogue` feature)
 
 ## Usage
 
@@ -17,8 +23,6 @@ A step-by-step guide for this adapter lives in the [gemmkit Guide](https://someb
 gemmkit-ndarray = "0.1"
 ndarray = "0.17.1"
 ```
-
-`dot` returns the product `A * B` in a fresh row-major `Array2`:
 
 ```rust
 use ndarray::array;
@@ -31,25 +35,7 @@ fn main() {
 }
 ```
 
-`gemm` writes the general `C <- alpha*A*B + beta*C` in place. It takes any layout without copying, including a transposed (column-major) view:
-
-```rust
-use gemmkit_ndarray::Parallelism;
-use ndarray::{Array2, array};
-
-fn main() {
-    // A owns a row-major buffer, transposed into a column-major view with no copy
-    let a = Array2::from_shape_vec((2, 2), vec![1.0_f32, 2.0, 3.0, 4.0])
-        .unwrap()
-        .reversed_axes();
-    let b = Array2::from_elem((2, 2), 1.0_f32);
-    let mut c = Array2::zeros((2, 2));
-    gemmkit_ndarray::gemm(1.0, &a, &b, 0.0, &mut c, Parallelism::Serial);
-    assert_eq!(c, array![[4.0, 4.0], [6.0, 6.0]]);
-}
-```
-
-The reusable-`Workspace` variants (`gemm_with`, and so on) and the feature-gated families follow the same shape. See the [API documentation](https://docs.rs/gemmkit-ndarray).
+`dot` returns `A*B` in a fresh matrix. `gemm(alpha, a, b, beta, c, par)` computes `C <- alpha*A*B + beta*C` in place.
 
 ## Feature flags
 
@@ -57,18 +43,14 @@ Each flag forwards to the same-named `gemmkit` feature.
 
 | Feature | Default | Effect |
 | --- | --- | --- |
-| `parallel` | Yes | rayon-based multithreading (`gemmkit/parallel`). |
-| `wasm_threads` | No | Threading on `wasm32-wasip1-threads`. Implies `parallel`. |
-| `half` | No | `f16` / `bf16` inputs with `f32` accumulation. |
-| `complex` | No | `Complex<f32>` / `Complex<f64>` matrices. |
-| `int8` | No | `i8` inputs accumulating into `i32`. |
-| `epilogue` | No | Fused bias / activation, `i8` / `u8` requantization, and a user per-element map. |
+| `parallel` | Yes | rayon multithreading. |
+| `wasm_threads` | No | rayon parallelism on the `wasm32-wasip1-threads` target (implies `parallel`). |
+| `complex` | No | `Complex<f32>`/`Complex<f64>` complex GEMM with optional conjugation of A or B. |
+| `half` | No | `f16`/`bf16` mixed-precision GEMM with `f32` accumulation. |
+| `int8` | No | `i8` to `i32` integer GEMM. |
+| `epilogue` | No | Fused epilogues. |
 
 ## Supported element types
-
-The real `f32` and `f64` paths are always built. The features above gate the rest.
-The adapter reads each type straight out of the `ndarray` array, in C-order, F-order,
-or any strided layout, without conversion.
 
 | Element type | Feature | Computes | Entry points |
 | --- | --- | --- | --- |
@@ -76,24 +58,21 @@ or any strided layout, without conversion.
 | `f16`, `bf16` | `half` | same, output type in, `f32` accumulate | `gemm`, `dot`, `gemm_fused` |
 | `i8` | `int8` | `i8 * i8 -> i32` | `gemm_i8`, `dot_i8` |
 | `i8` (requantized) | `int8` + `epilogue` | `i8 * i8 ->` `i8` or `u8` | `gemm_i8_requant`, `gemm_i8_requant_u8` |
-| `Complex<f32>`, `Complex<f64>` | `complex` | same, optional `conj(A)` / `conj(B)` | `gemm_cplx`, `dot_cplx`, `gemm_cplx_fused` |
+| `Complex<f32>`, `Complex<f64>` | `complex` | same, optional `conj(A)` / `conj(B)` | `gemm_cplx`, `dot_cplx` |
+| `Complex<f32>`, `Complex<f64>` (fused) | `complex` + `epilogue` | same, plus a fused bias (no activation) | `gemm_cplx_fused` |
 
-Each entry also has a `_with` variant that reuses a caller-owned `Workspace`, and
-the prepacked (`gemm_packed_a` / `gemm_packed_b`) path carries the same types.
-`gemm_batched` maps onto ndarray's rank-3 array (`Ix3`, batch on axis 0).
+## Documentation
+
+- [`gemmkit-ndarray` Guide](https://someb1oody.github.io/gemmkit/en/gemmkit-ndarray/Using_gemmkit_with_ndarray.html)
+- [docs.rs API reference](https://docs.rs/gemmkit-ndarray)
 
 ## Related crates
 
-- [`gemmkit`](https://crates.io/crates/gemmkit): the core engine. All algorithmic documentation lives there and on its [docs.rs page](https://docs.rs/gemmkit). This adapter only maps ndarray types onto it.
-- [`gemmkit-nalgebra`](https://crates.io/crates/gemmkit-nalgebra) and [`gemmkit-faer`](https://crates.io/crates/gemmkit-faer): the sibling adapters for nalgebra and faer.
-- [`gemmkit-tune`](https://crates.io/crates/gemmkit-tune): the install-time autotuner binary.
-
-Supported `ndarray` versions: `>= 0.17.1`.
+- [gemmkit](https://crates.io/crates/gemmkit): the core GEMM engine.
+- [gemmkit-nalgebra](https://crates.io/crates/gemmkit-nalgebra): zero-copy adapter over `nalgebra` matrix views.
+- [gemmkit-faer](https://crates.io/crates/gemmkit-faer): zero-copy adapter over `faer` matrix views.
+- [gemmkit-tune](https://crates.io/crates/gemmkit-tune): install-time autotuner binary.
 
 ## License
 
-Licensed under either of [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT) or [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE), at your option.
-
-## Minimum supported Rust version
-
-Rust 1.89.
+Licensed under either of [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT) or [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE).

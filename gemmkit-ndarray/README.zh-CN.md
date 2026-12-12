@@ -2,13 +2,19 @@
 
 # gemmkit-ndarray
 
-[![crates.io](https://img.shields.io/crates/v/gemmkit-ndarray.svg)](https://crates.io/crates/gemmkit-ndarray) [![docs.rs](https://img.shields.io/docsrs/gemmkit-ndarray)](https://docs.rs/gemmkit-ndarray)
+[![CI](https://github.com/SomeB1oody/gemmkit/actions/workflows/ci.yml/badge.svg)](https://github.com/SomeB1oody/gemmkit/actions/workflows/ci.yml)
+![ndarray](https://img.shields.io/badge/ndarray-0.17.1+-blue)
+![MSRV](https://img.shields.io/badge/Rust-1.89+-blue)
 
-面向 [`gemmkit`](https://crates.io/crates/gemmkit) GEMM 引擎的零拷贝 [`ndarray`](https://crates.io/crates/ndarray) 适配器。每个入口都接受 `&ArrayBase<S, Ix2>`，其中存储类型 `S: Data` 可以是任意实现，因此 `ArrayView2` 和 `&Array2` 都能使用。每个入口直接从数组中读出指针和步长，再转交给 gemmkit 的引擎。因此 C 序、F 序、一般步长以及反转（负步长）视图都无需拷贝即可工作。输出参数 `&mut ArrayBase<SC, Ix2>` 同样可以是任意布局。
+面向 [gemmkit](https://crates.io/crates/gemmkit) GEMM 引擎的零拷贝 [ndarray](https://crates.io/crates/ndarray)适配器。
+每个入口都接受 `&ArrayBase<S, Ix2>`，存储类型 `S: Data` 可以是任意实现，因此 `ArrayView2` 和 `&Array2` 都能使用。
+C 序、F 序、一般步长以及反转（负步长）视图都无需拷贝即可工作。
 
-该适配器完整镜像了核心 API 的功能范围：实数 `f32` / `f64`（在 `half` 下还有 `f16` / `bf16`）、`complex` 下的复数，以及 `int8` 下的 `i8 -> i32`。它还包含 `epilogue` 下的融合尾部运算（fused epilogue）入口：偏置、激活、`i8` / `u8` 重量化，以及用户自定义的逐元素映射。此外还覆盖了预打包操作数的复用路径（`prepack_lhs` / `prepack_rhs`）。它也是唯一带有批量 GEMM 入口的适配器，映射到 ndarray 的三维数组类型（`Ix3`，批次维为 0 轴）。完整的入口点列表见 [API 文档](https://docs.rs/gemmkit-ndarray)。
+除了 `gemm` 和 `dot`，gemmkit-ndarray 还提供：
 
-本适配器的分步教程见 [gemmkit 指南](https://someb1oody.github.io/gemmkit/zh-Hans/gemmkit-ndarray/在ndarray中使用gemmkit.html)。
+- 预打包操作数
+- 批量 GEMM（`gemm_batched`），基于 ndarray 的三维数组（`Ix3`，批次维为 0 轴）。
+- 融合尾部运算（`epilogue` feature）
 
 ## 用法
 
@@ -17,8 +23,6 @@
 gemmkit-ndarray = "0.1"
 ndarray = "0.17.1"
 ```
-
-`dot` 在一个新建的行主序 `Array2` 中返回乘积 `A * B`：
 
 ```rust
 use ndarray::array;
@@ -31,43 +35,22 @@ fn main() {
 }
 ```
 
-`gemm` 就地写入通用形式 `C <- alpha*A*B + beta*C`。它接受任意布局而无需拷贝，包括转置后的（列主序）视图：
+`dot` 把 `A*B` 写入一个新分配的矩阵并返回。`gemm(alpha, a, b, beta, c, par)` 原地计算 `C <- alpha*A*B + beta*C`。
 
-```rust
-use gemmkit_ndarray::Parallelism;
-use ndarray::{Array2, array};
+## Feature 说明
 
-fn main() {
-    // A owns a row-major buffer, transposed into a column-major view with no copy
-    let a = Array2::from_shape_vec((2, 2), vec![1.0_f32, 2.0, 3.0, 4.0])
-        .unwrap()
-        .reversed_axes();
-    let b = Array2::from_elem((2, 2), 1.0_f32);
-    let mut c = Array2::zeros((2, 2));
-    gemmkit_ndarray::gemm(1.0, &a, &b, 0.0, &mut c, Parallelism::Serial);
-    assert_eq!(c, array![[4.0, 4.0], [6.0, 6.0]]);
-}
-```
-
-可复用 `Workspace` 的变体（`gemm_with` 等）以及各个 feature 门控的类型族都遵循同样的形式。详见 [API 文档](https://docs.rs/gemmkit-ndarray)。
-
-## Cargo feature
-
-每个 flag 都转发到 `gemmkit` 中的同名 feature。
+每个 feature 都转发到 `gemmkit` 的同名 feature。
 
 | Feature | 默认 | 作用 |
 | --- | --- | --- |
-| `parallel` | 是 | 基于 rayon 的多线程（`gemmkit/parallel`）。 |
-| `wasm_threads` | 否 | 在 `wasm32-wasip1-threads` 上启用线程。隐含 `parallel`。 |
-| `half` | 否 | `f16` / `bf16` 输入，以 `f32` 累加。 |
-| `complex` | 否 | `Complex<f32>` / `Complex<f64>` 矩阵。 |
-| `int8` | 否 | `i8` 输入，累加进 `i32`。 |
-| `epilogue` | 否 | 融合的偏置 / 激活、`i8` / `u8` 重量化，以及用户自定义的逐元素映射。 |
+| `parallel` | 是 | rayon 多线程。 |
+| `wasm_threads` | 否 | 在 `wasm32-wasip1-threads` 目标上启用 rayon 并行（隐含开启 `parallel`）。 |
+| `complex` | 否 | `Complex<f32>`/`Complex<f64>` 复数 GEMM，支持对 A 或 B 的可选共轭。 |
+| `half` | 否 | 以 `f32` 累加的 `f16`/`bf16` 混合精度 GEMM。 |
+| `int8` | 否 | `i8` 到 `i32` 的整数 GEMM。 |
+| `epilogue` | 否 | 融合尾部运算。 |
 
 ## 支持的元素类型
-
-实数 `f32` 与 `f64` 路径始终构建，其余类型由上面的
-`feature` 控制。适配器直接从 `ndarray` 数组读出每种类型，C 序、F 序或任意步长布局皆可，无需转换。
 
 | 元素类型 | Feature | 计算 | 入口 |
 | --- | --- | --- | --- |
@@ -75,24 +58,21 @@ fn main() {
 | `f16`、`bf16` | `half` | 同上，输入即输出类型，以 `f32` 累加 | `gemm`、`dot`、`gemm_fused` |
 | `i8` | `int8` | `i8 * i8 -> i32` | `gemm_i8`、`dot_i8` |
 | `i8`（重量化） | `int8` + `epilogue` | `i8 * i8 ->` `i8` 或 `u8` | `gemm_i8_requant`、`gemm_i8_requant_u8` |
-| `Complex<f32>`、`Complex<f64>` | `complex` | 同上，可选 `conj(A)` / `conj(B)` | `gemm_cplx`、`dot_cplx`、`gemm_cplx_fused` |
+| `Complex<f32>`、`Complex<f64>` | `complex` | 同上，可选 `conj(A)` / `conj(B)` | `gemm_cplx`、`dot_cplx` |
+| `Complex<f32>`、`Complex<f64>`（融合） | `complex` + `epilogue` | 同上，外加融合的偏置（不含激活） | `gemm_cplx_fused` |
 
-每个入口还有一个复用调用方持有的 `Workspace` 的 `_with` 变体，预打包
-（`gemm_packed_a` / `gemm_packed_b`）路径也承载同样的类型。`gemm_batched` 映射到
-ndarray 的三维数组（`Ix3`，批次维为 0 轴）。
+## 文档
+
+- [`gemmkit-ndarray` 指南](https://someb1oody.github.io/gemmkit/zh-Hans/gemmkit-ndarray/在ndarray中使用gemmkit.html)
+- [docs.rs API 参考](https://docs.rs/gemmkit-ndarray)
 
 ## 相关 crate
 
-- [`gemmkit`](https://crates.io/crates/gemmkit)：核心引擎。所有算法相关的文档都在那里以及它的 [docs.rs 页面](https://docs.rs/gemmkit)上。本适配器只负责把 ndarray 的类型映射过去。
-- [`gemmkit-nalgebra`](https://crates.io/crates/gemmkit-nalgebra) 和 [`gemmkit-faer`](https://crates.io/crates/gemmkit-faer)：面向 nalgebra 与 faer 的同类适配器。
-- [`gemmkit-tune`](https://crates.io/crates/gemmkit-tune)：安装期自动调优二进制程序。
+- [gemmkit](https://crates.io/crates/gemmkit)：核心 GEMM 引擎。
+- [gemmkit-nalgebra](https://crates.io/crates/gemmkit-nalgebra)：面向 `nalgebra` 矩阵视图的零拷贝适配器。
+- [gemmkit-faer](https://crates.io/crates/gemmkit-faer)：面向 `faer` 矩阵视图的零拷贝适配器。
+- [gemmkit-tune](https://crates.io/crates/gemmkit-tune)：安装期自动调优器程序。
 
-支持的 `ndarray` 版本：`>= 0.17.1`。
+## 许可协议
 
-## 许可证
-
-采用 [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT) 或 [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE) 双许可，由你任选其一。
-
-## 最低支持的 Rust 版本
-
-Rust 1.89。
+采用 [MIT](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-MIT) 或 [Apache-2.0](https://github.com/SomeB1oody/gemmkit/blob/main/LICENSE-APACHE) 双许可。
