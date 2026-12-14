@@ -309,9 +309,15 @@ jobs:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
       - name: Install wasmtime (test runner)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl https://wasmtime.dev/install.sh -sSf | bash
+          # Resolve the latest tag with the job token. The installer's own lookup is an
+          # unauthenticated GitHub API call, which the shared runner IPs get rate-limited on.
+          version="$(gh release view --repo bytecodealliance/wasmtime --json tagName --jq .tagName)"
+          curl https://wasmtime.dev/install.sh -sSf | bash -s -- --version "$version"
           echo "$HOME/.wasmtime/bin" >> "$GITHUB_PATH"
+          "$HOME/.wasmtime/bin/wasmtime" --version
       - name: Hygiene — scalar fallback (no simd128), element families, -D warnings
         env:
           RUSTFLAGS: -D warnings
@@ -354,6 +360,7 @@ jobs:
         run: |
           curl https://wasmtime.dev/install.sh -sSf | bash -s -- --version v46.0.1
           echo "$HOME/.wasmtime/bin" >> "$GITHUB_PATH"
+          "$HOME/.wasmtime/bin/wasmtime" --version
       - name: Hygiene — threaded build (+wasm_threads), -D warnings
         env:
           RUSTFLAGS: -C target-feature=+simd128 -D warnings
